@@ -1,0 +1,8 @@
+.env
+venv/
+data/raw/
+data/embeddings/
+data/results/
+__pycache__/
+*.pyc
+.DS_Store
