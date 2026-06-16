@@ -1,7 +1,7 @@
 {
   "name": "Novelty of Noise",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
-  "postCreateCommand": "pip install -r requirements.txt --break-system-packages",
+  "postCreateCommand": "pip install -r requirements.txt --break-system-packages && npm install -g @anthropic-ai/claude-code",
   "customizations": {
     "vscode": {
       "extensions": [
