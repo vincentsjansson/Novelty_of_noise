@@ -224,6 +224,23 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 - **Påverkar moduler**: analysis/entropy_curve.py, agents/runner.py (top_logprobs aktiveras), glossar (sampled-token-posten), claude_code_prompt Step 5, D-007 (se not ovan), PoC-rapport
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
+
+## D-017 — Lås alla fyra cosine-trösklar; Basel III-gate-utfall
+
+- **Datum**: 2026-06-16
+- **Kategori**: Kalibrering / Korpus
+- **Fråga**: Embedding-karakteriseringen (Step 4.5) kördes mot all-MiniLM-L6-v2. Observerade fördelningar: known-related mean=0.657 max=0.730, middle-ground mean=0.390, known-unrelated mean=0.041 max=0.261. Provisorisk DEDUP_THRESHOLD=0.85 empiriskt motbevisad — related max=0.730 innebär att ingenting dedupliceras vid 0.85. Basel III gate: CosSim(SVB_target, Basel_III)=0.591 (borderline). Vilket värde på delta, theta_match, theta_absens? Vad görs med Basel III-överlappet?
+- **Valt alternativ**:
+  - delta (DEDUP_THRESHOLD) = **0.70** — fångar nära-identiska outputs; related max=0.730 sätter taket
+  - theta_match = **0.55** — midpunkt related mean (0.657) och middle-ground mean (0.390)
+  - theta_absens = **0.30** — konservativt under middle-ground mean (0.390); minskar falska absens-claims
+  - theta_novelty = theta_absens = **0.30** per D-012 (ett namn, inte två)
+  - Basel III-gate: **Alternativ A** — justera påståendet från "frånvarande" till "underrepresenterat". Basel III stannar i korpusen; PoC-rapporten formulerar att SVB-mekanismen är underrepresenterad snarare än frånvarande i Basel III-ramverket.
+- **Förkastade alternativ**: Behålla delta=0.85 (empiriskt motbevisat). Precisera Basel III-utdrag (alt. B) eller byta dokument (alt. C) — onödig friktion; "underrepresenterat" är ett ärligare och mer defensibelt påstående.
+- **Motivering**: Konsistenskravet håller: theta_match (0.55) > middle-ground mean (0.390) > theta_absens (0.30). delta=0.70 strax under related max — fångar sanna parafras-outputs utan att slå ihop distinkta scenarier.
+- **Påverkar moduler**: config.py (DEDUP_THRESHOLD=0.70, THETA_MATCH=0.55, THETA_ABSENS=0.30 — nu låsta), processing/deduplicator.py, validation/backtester.py, PoC-rapport
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
  
 ## Öppna beslut (ej fattade — Claude Code ska INTE anta dessa)
  
@@ -231,7 +248,7 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 |-----|-------|-----------|--------|
 | W2-A | τ-värden låses efter per-steg-entropi (top_logprobs) + D(τ)-kurvan (Modul 6) | config.py | D-002/D-007/D-016 fattade; τ-lås väntar på kurvorna |
 | M3 | Hur kalibreras α, β, δ, ε (shrinkage), m (count-golv)? Sensitivity analysis-plan? | scorer.py | Öppet — schemalägg explicit före scorer-lås |
-| Trösklar | Slutgiltiga värden för alla fyra cosine-trösklar (δ, θ_absens, θ_match, θ_novelty) | backtester.py, deduplicator.py | D-008/D-012 fattade; värdena kalibreras mot embedding-karakteriseringen |
-| Basel III | Verifiering av SVB-target-absens mot Basel III i korpusen | data/corpus/ | D-012 fattat; mätning pågår inte ännu — körs som Fas 0-aktivitet |
+| Trösklar | Alla fyra cosine-trösklar | backtester.py, deduplicator.py | **LÅST D-017**: delta=0.70, theta_match=0.55, theta_absens=theta_novelty=0.30 |
+| Basel III | SVB-target-absens mot Basel III | data/corpus/ | **FATTAT D-017**: "underrepresenterat" — Basel III stannar i korpusen |
  
 -----

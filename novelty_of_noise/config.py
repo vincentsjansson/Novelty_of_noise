@@ -24,8 +24,12 @@ EPSILON = 0.05
 K_SHRINKAGE = 3  # shrinkage-konstant i N(j)-nämnaren: c_total/(c_total + K_SHRINKAGE)
 COUNT_FLOOR = 2  # scenarier med c_total < COUNT_FLOOR flaggas som "single-agent, ofiltrerat"
 
-# PROVISIONAL — kalibreras mot embedding-karakteriseringen (D-008, D-012)
-DEDUP_THRESHOLD = 0.85  # delta: parafraser slås ihop, distinkta scenarier förblir separata
+# LÅST — kalibrerade mot all-MiniLM-L6-v2 i embedding_characterization.py (D-017)
+# Observerade fördelningar: related mean=0.657 max=0.730, middle mean=0.390, unrelated max=0.261
+DEDUP_THRESHOLD = 0.70   # delta: fångar nära-identiska outputs; related max=0.730
+THETA_MATCH     = 0.55   # corpus-match: midpunkt related/middle-ground
+THETA_ABSENS    = 0.30   # corpus-absens: midpunkt middle-ground max / unrelated max
+# theta_novelty = THETA_ABSENS per D-012 (samma storhet, ett namn)
 
 MODELS = [
     {"provider": "anthropic", "model": "claude-sonnet-4-6"},
