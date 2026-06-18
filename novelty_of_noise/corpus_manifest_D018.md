@@ -59,7 +59,7 @@ i corpus-chunk-fördelningen, inte binär frånvaro.
 
 ## Sammanfattning: Aktiv korpus C (efter D-024)
 
-**9 aktiva dokument** | 6 WARN (Alt E) | 3 PASS | 2 exkluderade
+**10 aktiva dokument** | 6 WARN (inkluderade per Alt E) | 4 PASS | 2 exkluderade
 
 | Tier | Aktiva | Exkluderade |
 |------|--------|------------|

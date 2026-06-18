@@ -2,6 +2,8 @@
 # TEST_PROMPT loaded exclusively from config — one prompt, one source (D-014).
 # Ablation flag runs all agents at innovators-tau with no cohort structure,
 # isolating the contribution of temperature spread (PoC question 1, D-013).
+# Full pipeline: ensemble → deduplication → scoring → diversity → backtesting
+# → UMAP → dashboard. --pipeline-from reuses saved raw JSON (no new API calls).
 
 import argparse
 import asyncio
@@ -16,12 +18,16 @@ from dotenv import load_dotenv
 from agents.runner import AgentRunner, TemperatureCohort, build_cohorts_from_config
 from config import (
     AGENTS_PER_COHORT_PER_MODEL,
+    CORPUS_DIR,
     MODELS,
     RAW_OUTPUT_DIR,
+    RESULTS_DIR,
     TAU_SWEEP,
     TEMPERATURE_COHORTS,
     TEST_PROMPT,
     ENTROPY_SAMPLES_PER_TAU,
+    THETA_ABSENS,
+    THETA_MATCH,
 )
 
 load_dotenv()
@@ -82,16 +88,168 @@ def print_dry_run(ablation: bool = False) -> None:
         print(f"\nTEST_PROMPT (D-014):")
         print(f"  {TEST_PROMPT[:80]}...")
 
-    print(f"\nOutput: {RAW_OUTPUT_DIR}")
+    # Corpus status
+    from processing.corpus_loader import DOCUMENT_REGISTRY
+    active = [k for k, v in DOCUMENT_REGISTRY.items() if not v.get("excluded")]
+    excluded = [k for k, v in DOCUMENT_REGISTRY.items() if v.get("excluded")]
+    provisional = [k for k in active if DOCUMENT_REGISTRY[k].get("provisional")]
+    print(f"\nCORPUS C ({len(active)} active, {len(excluded)} excluded — D-018/D-024):")
+    print(f"  Active: {len(active)} documents  |  Provisional: {len(provisional)}  |  Excluded: {len(excluded)}")
+    for k in excluded:
+        print(f"  EXCLUDED: {DOCUMENT_REGISTRY[k]['display_name'][:55]}  [{DOCUMENT_REGISTRY[k].get('excluded_reason', '')}]")
+
+    from validation.backtester import SVB_TARGET
+    print(f"\nBACKTEST TARGET — SVB (D-006, D-024):")
+    print(f"  {SVB_TARGET[:80]}...")
+    print(f"  theta_match={THETA_MATCH}  theta_absens={THETA_ABSENS}")
+
+    print(f"\nOutput:")
+    print(f"  Raw results:  {RAW_OUTPUT_DIR}")
+    print(f"  Dashboard:    {RESULTS_DIR}dashboard_<run_id>.html")
+    print(f"  Backtest:     {RESULTS_DIR}backtest_<run_id>.json")
     print("=" * 68)
     print("Run without --dry-run to execute.\n")
+
+
+# ---------------------------------------------------------------------------
+# Full processing pipeline
+# ---------------------------------------------------------------------------
+
+async def run_pipeline(raw_results: list[dict], run_id: str) -> None:
+    """
+    Process raw agent results through the full downstream pipeline:
+    deduplication → scoring → diversity → backtesting → UMAP → dashboard.
+
+    Saves:
+      data/results/backtest_<run_id>.json  — BacktestResult fields (serialisable subset)
+      data/results/dashboard_<run_id>.html — self-contained HTML report
+
+    Args:
+        raw_results: Output of AgentRunner.run_ensemble() — list of result dicts.
+        run_id:      Timestamp string used in output filenames.
+    """
+    from analysis.diversity import DiversityAnalyzer
+    from processing.corpus_loader import CorpusLoader
+    from processing.deduplicator import Deduplicator
+    from processing.embedder import Embedder
+    from processing.scorer import Scorer
+    from validation.backtester import Backtester, format_backtest_summary
+    from viz.dashboard import generate_html_report
+    from viz.umap_plot import build_umap_figure
+
+    logger.info("=== PIPELINE START (run_id=%s) ===", run_id)
+
+    embedder = Embedder()
+
+    # Corpus
+    logger.info("Loading corpus documents...")
+    loader = CorpusLoader()
+    corpus_docs = loader.load()
+    if not corpus_docs:
+        logger.error("No corpus documents loaded — check CORPUS_DIR and data/corpus/")
+        return
+    corpus_embs, corpus_labels = loader.get_embeddings(corpus_docs, embedder)
+    logger.info("Corpus: %d docs, %d chunks, embedding shape %s",
+                len(corpus_docs), len(corpus_labels), corpus_embs.shape)
+
+    # Deduplication
+    logger.info("Deduplicating scenarios...")
+    deduped = Deduplicator().deduplicate(raw_results, embedder)
+    logger.info("Deduplication: %d clusters from %d agent results",
+                len(deduped), len(raw_results))
+
+    # Scoring (N(j) + AnomalyScore)
+    logger.info("Scoring scenarios...")
+    scored = Scorer().score(deduped, corpus_embs)
+    ranked_count = sum(1 for s in scored if s.n_j is not None)
+    logger.info("Scoring: %d scenarios, %d ranked (above COUNT_FLOOR)", len(scored), ranked_count)
+
+    # Diversity
+    logger.info("Computing diversity metrics...")
+    diversity_report = DiversityAnalyzer().compute(raw_results, embedder)
+
+    # Backtesting
+    logger.info("Running SVB backtesting protocol (D-006, D-024)...")
+    backtest_result = Backtester().run(scored, deduped, corpus_docs, embedder)
+    print(format_backtest_summary(backtest_result))
+
+    # Save backtest summary JSON
+    Path(RESULTS_DIR).mkdir(parents=True, exist_ok=True)
+    bt_path = str(Path(RESULTS_DIR) / f"backtest_{run_id}.json")
+    _save_backtest_json(backtest_result, bt_path)
+    logger.info("Backtest result → %s", bt_path)
+
+    # UMAP
+    logger.info("Building UMAP figure...")
+    try:
+        umap_fig = build_umap_figure(deduped, scored, corpus_embs, corpus_labels)
+    except Exception as exc:
+        logger.warning("UMAP failed (%s) — dashboard will show placeholder", exc)
+        umap_fig = None
+
+    # Dashboard
+    dashboard_path = str(Path(RESULTS_DIR) / f"dashboard_{run_id}.html")
+    logger.info("Generating dashboard → %s", dashboard_path)
+    generate_html_report(
+        scored=scored,
+        diversity_report=diversity_report,
+        umap_fig=umap_fig,
+        proxy_bundle=backtest_result.proxy_bundle,
+        output_path=dashboard_path,
+    )
+
+    logger.info("=== PIPELINE COMPLETE ===")
+    logger.info("Dashboard: %s", dashboard_path)
+    logger.info("Backtest:  %s", bt_path)
+
+
+def _save_backtest_json(result, path: str) -> None:
+    """Serialise BacktestResult fields to JSON (excludes non-JSON objects like figures)."""
+    pb = result.proxy_bundle
+    data = {
+        "target_text": result.target_text,
+        "relative_corpus_novelty": result.relative_corpus_novelty,
+        "n_corpus_chunks_evaluated": result.n_corpus_chunks_evaluated,
+        "best_match_cosim": result.best_match_cosim,
+        "baselines_beaten": result.baselines_beaten,
+        "baselines_total": result.baselines_total,
+        "ensemble_wins_majority": result.ensemble_wins_majority,
+        "proxy_bundle": {
+            "best_match_text":       pb.best_match_text,
+            "best_match_sim":        pb.best_match_sim,
+            "match_found":           pb.match_found,
+            "best_match_rank_n":     pb.best_match_rank_n,
+            "best_match_rank_anom":  pb.best_match_rank_anom,
+            "best_match_n_score":    pb.best_match_n_score,
+            "best_match_anom_score": pb.best_match_anom_score,
+            "k_evaluated":           pb.k_evaluated,
+            "novel_count_at_k":      pb.novel_count_at_k,
+            "novel_fraction_at_k":   pb.novel_fraction_at_k,
+            "n_vs_anom_spearman_rho": pb.n_vs_anom_spearman_rho,
+            "n_vs_anom_spearman_p":   pb.n_vs_anom_spearman_p,
+            "theta_match_used":      pb.theta_match_used,
+            "theta_absens_used":     pb.theta_absens_used,
+        },
+        "baseline_comparisons": [
+            {
+                "baseline_name":      c.baseline_name,
+                "ensemble_rank":      c.ensemble_rank,
+                "baseline_rank":      c.baseline_rank,
+                "ensemble_wins":      c.ensemble_wins,
+                "best_match_sim":     c.best_match_sim,
+            }
+            for c in result.baseline_comparisons
+        ],
+    }
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
 
 
 # ---------------------------------------------------------------------------
 # Ensemble run
 # ---------------------------------------------------------------------------
 
-async def run_ensemble(output_path: str) -> list[dict]:
+async def run_ensemble(output_path: str, run_id: str) -> list[dict]:
     """Run the full ensemble using TEMPERATURE_COHORTS from config."""
     logger.info("Starting ensemble run — %d total API calls",
                 sum(AGENTS_PER_COHORT_PER_MODEL.values()) * len(MODELS))
@@ -115,12 +273,12 @@ async def run_ensemble(output_path: str) -> list[dict]:
 # Ablation run (D-013)
 # ---------------------------------------------------------------------------
 
-async def run_ablation(output_path: str) -> list[dict]:
+async def run_ablation(output_path: str, run_id: str) -> list[dict]:
     """
     Flat-tau ablation: all agents at innovators-tau, no cohort structure.
 
     Same total call count as the main ensemble. Isolates the contribution of
-    temperature spread to diversity and novelty ranking (PoC question 1, D-013).
+    temperature spread to diversity and corpus-novelty ranking (PoC question 1, D-013).
     """
     innovators_tau = TEMPERATURE_COHORTS["innovators"]["tau"]
     total_per_model = sum(AGENTS_PER_COHORT_PER_MODEL.values())
@@ -162,6 +320,11 @@ async def run_ablation(output_path: str) -> list[dict]:
 # Output path helpers
 # ---------------------------------------------------------------------------
 
+def _run_id(prefix: str) -> str:
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{prefix}_{ts}"
+
+
 def _timestamped_path(directory: str, prefix: str, ext: str = "json") -> str:
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     Path(directory).mkdir(parents=True, exist_ok=True)
@@ -178,22 +341,27 @@ def parse_args() -> argparse.Namespace:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python main.py --dry-run                  Show config and agent assignment
-  python main.py                            Run full ensemble
-  python main.py --ablation --dry-run       Show ablation config
-  python main.py --ablation                 Run flat-tau ablation (D-013)
-  python main.py --characterize-embeddings  Calibrate cosine thresholds (D-008, D-012)
-  python main.py --entropy-calibration      Run Modul 6: H_k(tau) + D(tau) sweep
-  python main.py --entropy-calibration --quick  Quick 5-sample test run
+  python main.py --dry-run                         Show full config + corpus status
+  python main.py                                   Run ensemble + full pipeline + dashboard
+  python main.py --ablation --dry-run              Show ablation config
+  python main.py --ablation                        Run flat-tau ablation (D-013)
+  python main.py --pipeline-from data/raw/x.json  Reprocess saved raw results (no API calls)
+  python main.py --characterize-embeddings         Calibrate cosine thresholds (D-008, D-012)
+  python main.py --entropy-calibration             Run Modul 6: H_k(tau) + D(tau) sweep
+  python main.py --entropy-calibration --quick     Quick 5-sample test run
         """,
     )
     parser.add_argument(
         "--dry-run", action="store_true",
-        help="Print configuration and agent assignment without making API calls",
+        help="Print configuration and corpus status without making API calls",
     )
     parser.add_argument(
         "--ablation", action="store_true",
         help="Run flat-tau ablation: all agents at innovators-tau, no cohort structure (D-013)",
+    )
+    parser.add_argument(
+        "--pipeline-from", metavar="JSON_PATH",
+        help="Skip ensemble; reprocess saved raw results JSON through the full pipeline",
     )
     parser.add_argument(
         "--characterize-embeddings", action="store_true",
@@ -231,22 +399,39 @@ async def async_main() -> None:
         await run_entropy(n_samples=n)
         return
 
+    # --pipeline-from <json>: reprocess saved raw results without new API calls
+    if args.pipeline_from:
+        json_path = Path(args.pipeline_from)
+        if not json_path.exists():
+            logger.error("--pipeline-from: file not found: %s", json_path)
+            sys.exit(1)
+        with open(json_path, encoding="utf-8") as f:
+            raw_results = json.load(f)
+        run_id = json_path.stem  # use original filename as run_id
+        logger.info("--pipeline-from: loaded %d results from %s", len(raw_results), json_path)
+        await run_pipeline(raw_results, run_id)
+        return
+
     # --ablation
     if args.ablation:
         if args.dry_run:
             print_dry_run(ablation=True)
             return
+        run_id = _run_id("ablation_run")
         output = _timestamped_path(RAW_OUTPUT_DIR, "ablation_run")
-        await run_ablation(output)
+        raw_results = await run_ablation(output, run_id)
+        await run_pipeline(raw_results, run_id)
         return
 
-    # Default: full ensemble (or dry-run)
+    # Default: full ensemble + pipeline (or dry-run)
     if args.dry_run:
         print_dry_run(ablation=False)
         return
 
+    run_id = _run_id("ensemble_run")
     output = _timestamped_path(RAW_OUTPUT_DIR, "ensemble_run")
-    await run_ensemble(output)
+    raw_results = await run_ensemble(output, run_id)
+    await run_pipeline(raw_results, run_id)
 
 
 def main() -> None:
