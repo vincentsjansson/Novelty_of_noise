@@ -3,6 +3,8 @@ venv/
 data/raw/
 data/embeddings/
 data/results/
+data/corpus/
 __pycache__/
 *.pyc
 .DS_Store
+loader_check_result.txt

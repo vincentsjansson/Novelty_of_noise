@@ -326,7 +326,61 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 - **Påverkar moduler**: validation/proxy_bundle.py (n_vs_anom_spearman_rho, n_vs_anom_spearman_p), PoC-rapport (diskussionsavsnitt D-010)
 - **Beslutat av**: AI-kollaboratör (implementationsbeslut inom D-010:s ram; ej eskalerat)
 -----
+## D-023 — Realiserad korpussammansättning och avvikelser från D-018
 
+- **Datum**: 2026-06-18
+- **Kategori**: Korpus
+- **Fråga**: D-018 specificerade en planerad korpus C. Vid faktisk insamling avvek den realiserade korpusen från planen p.g.a. tillgänglighet (betalväggar) och käll-legitimitet. Hur dokumenteras avvikelserna utan att skriva om D-018?
+- **Valt alternativ**: D-018 behålls oförändrad som planeringsbeslut. Realiserad C dokumenteras här och i korpusmanifestet med tre avvikelser:
+  1. **BCI Good Practice Guidelines — exkluderad.** Betalväggad/medlemslåst, ej fritt åtkomlig. ISO 22301 täcker samma BCM-domän; marginalbredden bedöms försumbar.
+  2. **ISO 22301, ISO 31000, COSO ERM — provisoriska filer.** Inkluderade men på icke-legitima lokala filer. Committas EJ till repot (se .gitignore). Byts mot legitim fulltext (LU-bibliotek/köp) vid återkomst till Lund; embedding och absens-verifiering körs då om. CosSim-värdena för dessa tre är PRELIMINÄRA tills bytet.
+  3. **OECD Business and Finance Outlook — version 2021 (ej 2022).** D-018 angav "2022 eller senaste ≤ 2022". Tillgänglig och legitim version är 2021-utgåvan (DOI 10.1787/ba682899-en, tema "AI in Business and Finance"). ≤ cutoff T = mars 2023; klarar tidsvillkoret. Obligatorisk CosSim-mätning gäller (Tier 2-villkor).
+- **Förkastade alternativ**:
+  - *Skriv om D-018* — bryter mot loggprincipen (beslut staplas, skrivs aldrig över).
+  - *Bygg C på piratkopior och committa dem* — käll-illegitimitet i git-historiken; tyst byte senare ogiltigförklarar redovisade CosSim-värden. Avvisat.
+  - *Hoppa över OECD helt* — lämnar C utan finansmarknadsperspektiv och öppnar för invändningen att korpusen är konstruerad för att garantera novelty. 2021-utgåvan täcker luckan substantiellt.
+- **Motivering**: Avvikelserna är tillgänglighetsdrivna, inte resultatdrivna. Spårbarheten ligger där den hör hemma (logg + manifest), och den provisoriska ISO/COSO-statusen är explicit flaggad som preliminär så ingen siffra felaktigt framstår som slutgiltig.
+- **Påverkar moduler**: `corpus_manifest_D018.md`, `.gitignore`, `data/corpus/`, `analysis/embedding_characterization.py`, `validation/backtester.py`, PoC-rapport diskussionsavsnitt
+- **Beslutat av**: Projektägare + AI-kollaboratör
+- **UPPFÖLJNING**: När ISO/COSO byts till legitim fulltext loggas ommätningen och uppdaterad absens-verifiering (krav: max CosSim < 0.30) som D-020.
+-----
+## D-024 — Absens-verifiering utfall och reformulering av PoC-påståendet
+
+- **Datum**: 2026-06-18
+- **Kategori**: Korpus / Metod
+- **Fråga**: Absens-verifiering (analysis/absens_verification.py) kördes mot 11 av 12 korpusdokument (ISO 22301 = skannad PDF, ingen extraherbar text). Utfall: 7/11 dokument hade max CosSim ≥ θ_absens=0.30 mot SVB-target, varav 3 av 4 Tier 1-dokument. Bäst-matchande chunk per WARN-dokument bekräftade att matcherna är genuina (ej embedding-brus): Allianz 0.6387 (text om räntehöjningscykel och marknadskrasch), WEF 2020 0.5145 (centralbanksdepositräntor och durationsrisk), OECD 2021 0.4644 (likviditetsrisk och herding behaviour). SVB-mekanismen är alltså representerad i kärn-BCM-korpusen. Hur hanteras det faktum att absenskravet (binär frånvaro) inte håller?
+- **Valt alternativ**: **Alt E — H5-ärlighetsnotering; relativ corpus-novelty.**
+  - PoC-påståendet reformeras: ensemblen genererar scenarier som är *relativt sällsynta* i corpus-chunk-fördelningen, inte binärt frånvarande. θ_absens=0.30 används fortfarande som tröskeln för "tillräckligt gles" i chunk-fördelningen.
+  - **relative_corpus_novelty** mäts i backtester.py: andelen corpus-chunks med lägre CosSim mot SVB-target än det bäst-matchande ensemblescenariot.
+  - PoC-rapport diskussionsavsnitt H5 redovisar: (a) att SVB-mekanismens makrokontext (räntehöjningscykel, likviditetsrisk) förekommer i WEF/Allianz-rapporterna, (b) att ensemblen ändå rankar SVB-scenariot högt i N(j)-listan, (c) att AnomalyScore-tröskeln är relativ, inte binär.
+  - **Delproblem ISO 22301**: Exkluderas provisoriskt (skannad PDF, 0 extraherbar text). Byts mot textversion vid återkomst till Lund; verifiering körs om. Noteras i corpus_manifest_D018.md.
+  - **Delproblem Aon GRMS 2021**: Exkluderas permanent. OCR-artefakter (garblad tabell-text "nntiftiiefiedd risk cocnotnintiuniutyity") ger ett meningslöst CosSim-värde (0.3394) som varken konfirmerar eller avfärdar absens. Noteras i corpus_manifest_D018.md.
+  - **Slutlig aktiv korpus C**: 9 dokument (se corpus_manifest_D018.md).
+- **Förkastade alternativ**:
+  - Alt A (exkludera alla 7 WARN-dokument) — kvar är 4 dokument varav 2 provisoriska; "generisk BCM-korpus" faller, Isolation Forest-baselinen meningslös.
+  - Alt B ("underrepresenterat") — avvisades även för Basel III i D-018; saknar formell definition i ramverket.
+  - Alt C (höj θ_absens) — strider mot D-017:s empiriska kalibrering utan ny karakterisering.
+  - Alt D (ny specifik SVB-target) — specificitet ökar sannolikt CosSim ytterligare.
+- **Motivering**: Det är ärligare att redovisa att SVB-mekanismens makrokontext finns i WEF/Allianz — det bekräftar H5 (modellerna kan redan svaret). PoC:ens bidrag är att ensemblen *rankar* SVB-liknande scenarier högt i N(j), inte att den bevisar binär frånvaro. Påståendet är starkare när det inte kräver att ett välkänt finansiellt risktema är "frånvarande" ur world-class riskrapporter.
+- **Mätpunkter loggade (all-MiniLM-L6-v2, chunk_size=400, 2026-06-18)**:
+  | Dokument | Tier | max CosSim | Slutstatus |
+  |----------|------|-----------|------------|
+  | ISO 22301:2019 | 1 | — | Exkluderad: skannad PDF |
+  | WEF GRR 2020 | 1 | 0.5145 | Inkluderad (Alt E) |
+  | WEF GRR 2021 | 1 | 0.4132 | Inkluderad (Alt E) |
+  | WEF GRR 2022 | 1 | 0.4468 | Inkluderad (Alt E) |
+  | COSO ERM | 1 | 0.2920* | Inkluderad (PASS, prov.) |
+  | Allianz RB 2022 | 2 | 0.6387 | Inkluderad (Alt E) |
+  | Aon GRMS 2021 | 2 | 0.3394 | Exkluderad: OCR-artefakter |
+  | OECD BFO 2021 | 2 | 0.4644 | Inkluderad (Alt E) |
+  | NIST 800-30 | 2 | 0.2899 | Inkluderad (PASS) |
+  | NIST 800-34 | 2 | 0.2641 | Inkluderad (PASS) |
+  | ISO 31000:2018 | 2 | 0.2531* | Inkluderad (PASS, prov.) |
+  | Sendai DRR | 3 | 0.3191 | Inkluderad (Alt E) |
+  *prov. = provisorisk fil per D-023; värden preliminära
+- **Påverkar moduler**: `corpus_manifest_D018.md` (NY), `processing/corpus_loader.py` (exkluderingar), `validation/backtester.py` (relative_corpus_novelty-mått), PoC-rapport H5-avsnitt
+- **Beslutat av**: Projektägare
+-----
 ## Öppna beslut (ej fattade — Claude Code ska INTE anta dessa)
 
 | Ref | Fråga | Blockerar | Status |
