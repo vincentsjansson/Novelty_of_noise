@@ -43,23 +43,27 @@ def print_dry_run(ablation: bool = False) -> None:
     total_per_model = sum(AGENTS_PER_COHORT_PER_MODEL.values())
     total_calls = total_per_model * len(MODELS)
 
-    provisional = any(
-        "PROVISIONAL" in str(v) for v in []
-    )  # checked via comment below
-    tau_status = "PROVISIONAL — tau-lock pending entropy calibration (W2-A)"
-
     print("\n" + "=" * 68)
     print("DRY RUN — Embracing the Novelty of Noise")
     print("=" * 68)
 
-    print("\nTEMPERATURE_COHORTS (tau values are PROVISIONAL, D-002/D-016):")
+    print("\nTEMPERATURE_COHORTS (tau values LOCKED, D-019):")
     for name, cfg in TEMPERATURE_COHORTS.items():
         n = AGENTS_PER_COHORT_PER_MODEL[name]
+        per_provider = cfg.get("tau_per_provider", {})
+        if per_provider:
+            # Asymmetric cohort: show per-model tau (Chaos Pilots, D-019/D-020)
+            tau_parts = "  ".join(
+                f"{m['provider']}:tau={per_provider.get(m['provider'], cfg['tau']):.1f}"
+                for m in MODELS
+            )
+            tau_str = f"[{tau_parts}]"
+        else:
+            tau_str = f"tau={cfg['tau']:.1f}"
         print(
-            f"  {name:<14} tau={cfg['tau']:.1f}  weight={cfg['weight']:.2f}"
+            f"  {name:<14} {tau_str:<42}  weight={cfg['weight']:.2f}"
             f"  agents/model={n}  total={n * len(MODELS)}"
         )
-    print(f"  Status: {tau_status}")
 
     print(f"\nMODELS ({len(MODELS)}):")
     for m in MODELS:

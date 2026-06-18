@@ -242,13 +242,65 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
  
+## D-018 — Korpussammansättning och Basel III-exkludering
+
+- **Datum**: 2026-06-17
+- **Kategori**: Korpus
+- **Fråga**: Vilka dokument ingår i baseline-korpusen C (cutoff T = mars 2023)? Hur hanteras Basel III givet CosSim(target, Basel III) = 0.591 och θ_absens = 0.30?
+- **Reviderar**: D-017 (Basel III-posten — "underrepresenterat, stannar i korpusen" — ersätts av detta beslut)
+- **Valt alternativ**: C definieras som generisk enterprise-BCM- och riskhanteringslitteratur. Basel III (IRRBB/LCR/NSFR) exkluderas som *out of scope* för verktygets operativa domän. CosSim = 0.591 redovisas öppet i PoC-rapporten som H5-ärlighetsnotering.
+- **Förkastade alternativ**: (1) Behåll Basel III, kalla target "underrepresenterat" — skapar glossarkonflikt; "underrepresenterat" finns inte i det formella ramverket. (2) Exkludera utan motivering — skenbart cherry-picking.
+- **Motivering**: Scope-gränsen är substantiell. Systemet är ett generiskt BCM-stödsystem (D-014). En generisk riskpraktiker konsulterar ISO 22301, WEF-rapporter och COSO — inte Basel III IRRBB. Att mekanismen finns i bankregulatorisk specialistlitteratur bekräftar H5 och ska skrivas ut i rapporten, inte döljas.
+- **Artefakt**: corpus_manifest_D018.md (fullständig korpustabell, Tier 1–3, absens-verifieringsprocedur och rapport-formulering för H5-notering)
+- **Påverkar moduler**: `data/corpus/`, `validation/backtester.py`, `analysis/embedding_characterization.py`, experiment_protokoll avsnitt 0b och 2, PoC-rapport diskussionsavsnitt
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+## D-019 — τ-lås för Temperature Cohorts (Auditors / Innovators / Chaos Pilots)
+
+- **Datum**: 2026-06-18
+- **Kategori**: Kalibrering
+- **Fråga**: D-002 sköt τ-låset till efter att Modul 6-kurvorna (per-steg-entropi H_k via top_logprobs + semantisk diversitet D(τ)) producerats. Kurvorna är nu kompletta så långt API:t tillåter (se D-020-amendment): H_k och D_gpt4o för τ ∈ {0.1 … 2.0} n=50; D_claude för τ = 0.1–0.9 (τ>1.0 strukturellt otillgängligt, Claude max temp = 1.0). Vilka τ-värden låses för de tre kohorterna i config.py?
+- **Valt alternativ**:
+  - **Auditors τ = 0.2** — låg-diversitetsregim. D_gpt4o(0.1–0.3) = 0.161–0.199; D_claude = 0.206–0.243. Cross-checkad på båda modellerna.
+  - **Innovators τ = 0.7** — låst på den starkaste cross-check-punkten i hela datasetet: D_gpt4o = 0.305, D_claude = 0.304 (Δ = 0.001). Två oberoende modeller mäter identisk semantisk diversitet här.
+  - **Chaos Pilots — modell-asymmetrisk:**
+    - **GPT-4o τ = 1.3** — vald som *ingång i högentropi-regimen*, inte som maximal D. Motiveras av H_k-inflexionen vid τ=1.1→1.3 (ΔH_k = +0.680, 58 % på ett steg), där modellen korsar tröskeln till högentropi-beteende. Den höga H_k-variansen vid τ=1.3 (std = 0.477 mot grannarnas ~0.08) är förväntad och förenlig med kohortens syfte — Chaos Pilots ska vara oförutsägbara.
+    - **Claude τ = 0.9** — Claude kan inte nå GPT-4o:s Chaos-regim. Parabelpassning (minsta kvadrat, grad 2) av D_claude över τ=0.1–0.9 ger maxpunkt vid τ ≈ 0.71 (vertex), varefter D_claude *faller* (0.282 vid τ=0.9 mot 0.304 vid τ=0.7). Claudes diversitet toppar alltså vid Innovators-temperaturen och har ingen distinkt regim ovanför. τ = 0.9 väljs som den högsta mätta punkten där Claude fortfarande är *distinkt* från Innovators (0.7), på bekostnad av marginellt lägre D. Chaos Pilots definieras av τ-position i högtemperatur-regimen, inte av maximerat D.
+- **Förkastade alternativ**:
+  - GPT-4o Chaos τ = 1.5 — maximerar D (ΔD = +0.066 över 1.3) men köper marginell diversitet med ökad inkoherensrisk; koherens (Modul 7) väger tyngre än spridning för en utvärderingsbar scenariomotor.
+  - Claude Chaos τ = 1.0 (taket) — ingen mätpunkt vid 1.0; D där är okänt och D-kurvan vänder redan nedåt vid 0.9. Att låsa på taket vore en gissning i blindo.
+  - Claude Chaos τ = 0.7 — sammanfaller med Innovators; kollapsar kohortstrukturen för Claude-delen av ensemblen.
+  - Symmetriskt τ för båda modellerna (Väg A med samma tal) — bryter mot datan: samma τ ger olika regim på de två modellerna i toppen.
+- **Motivering**: Auditors och Innovators är validerade på båda modellerna. Chaos Pilots-asymmetrin är en äkta modellegenskap (Claudes användbara temperaturfönster är smalare och toppar tidigare), inte ett designfel. Att dokumentera den öppet är mer defensibelt än att tvinga fram falsk symmetri.
+- **KÄND BEGRÄNSNING**: Chaos Pilots-kohorten är i PoC:n huvudsakligen en GPT-4o-konstruktion. Claude bidrar svagt till Chaos-regimen eftersom dess diversitet inte ökar över Innovators-τ. D_claude-cross-check existerar inte för τ>1.0 (permanent, per D-020). Per-modell-τ-kalibrering (W1-A) är den fullskaliga lösningen och skjuts till Del 2.
+- **Påverkar moduler**: config.py (TAU_AUDITORS=0.2, TAU_INNOVATORS=0.7, TAU_CHAOS_GPT4O=1.3, TAU_CHAOS_CLAUDE=0.9 — nu låsta; kräver per-modell-τ-fält i kohortstrukturen), agents/runner.py (kohort-τ blir modellberoende), analysis/entropy_curve.py, PoC-rapport (Chaos-asymmetri + parabel-maxpunkt + H5-koppling)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+----- 
+## D-020 — Kompletteringsverktyg för D_claude efter API-kreditbrist under kalibreringssweeparna
+
+- **Datum**: 2026-06-18
+- **Kategori**: Infrastruktur / Kalibrering
+- **Fråga**: Under entropy-kalibreringen (Modul 6, D-002/D-016) inträffade två separata API-fel. Sweep 1: Anthropic-kredit slut vid τ=0.7 (30/50 lyckade Claude-anrop) och τ=0.9 (0/50). H_k och D_gpt4o kompletta för alla 10 τ-värden. Sweep 2 (syftade att fylla D_claude för τ=0.9–2.0): OpenAI-kvoten slut — D_gpt4o kunde inte återskapas. Claude lyckades för τ=0.9 (n=50) men kredit slut igen för τ≥1.1. Resultat: D_claude saknas för τ=1.1–1.5–1.7–2.0; τ=0.7 har n=30 istället för 50. Rotorsak: entropy_curve.py kör alltid GPT-4o och Claude i samma _run_tau()-anrop (asyncio.gather); det finns inget Claude-isolerat läge. Resume-logiken behandlar ett τ-steg som "klart" om det alls finns i JSON:en — partiell completion (d_claude_n=30) skippas utan att flaggas.
+- **Valt alternativ**: Bygg `analysis/fill_claude_only.py` — ett fristående kompletteringsverktyg som:
+  1. Läser `entropy_curve.json`
+  2. Identifierar τ-steg där `d_claude_n < 50`
+  3. Kör exakt 50 Claude-only-anrop per sådant τ (GPT-4o anropas inte)
+  4. Skriver tillbaka **enbart** `d_claude_mean`, `d_claude_std`, `d_claude_n` — rör inte `h_k_*` eller `d_gpt4o_*`
+  5. Sparar till fil efter varje τ (safe to interrupt, resume vid nästa körning)
+  - **Antal API-anrop**: 300 Claude-anrop totalt (6 τ × 50; τ=0.7 körs om från n=0 — original-texterna ej sparade, kan ej kombinera med befintliga n=30-embeddings)
+  - **Uppskattad kostnad**: ~USD 1.80 (300 × $0.006)
+- **Förkastade alternativ**: (A) Kör hela sweepen om — H_k och D_gpt4o är kompletta och betalda; onödig kostnad och OpenAI-kvoten är slut. (B) Acceptera luckan — D_claude saknas för τ=1.1–2.0 (hälften av svep-rymden); cross-checken är för svag för ett trovärdigt τ-lås (D-019).
+- **Motivering**: GPT-4o-data är komplett och ska ej riskeras. Claude-data är billigast att komplettera isolerat. fill_claude_only.py är en engångslösning — entropy_curve.py modifieras inte för att bevara kalibreringskodbasen stabil.
+- **Påverkar moduler**: `analysis/fill_claude_only.py` (NY), `data/results/entropy_curve.json`
+- **Beslutat av**: Projektägare + AI-kollaboratör
+- **AMENDMENT efter körning (2026-06-18)**: Rotorsaken för tau≥1.1 var **inte** kreditbrist utan ett hårt API-gränsvärde: Anthropic-API:t accepterar inte temperature > 1.0 (`temperature: range: 0..1`). D_claude för tau=1.1–2.0 är strukturellt otillgänglig — inte ett temporärt tillstånd. fill_claude_only.py lyckades för tau=0.7 (n=50, D_claude=0.304) och bekräftade att tau=0.9 (n=50) var korrekt sedan tidigare. KÄND BEGRÄNSNING (permanent): D_claude-cross-checken täcker tau=0.1–0.9 (Claude:s max temperatur = 1.0). Ska redovisas i PoC-rapport.
+-----
+
 ## Öppna beslut (ej fattade — Claude Code ska INTE anta dessa)
- 
+
 | Ref | Fråga | Blockerar | Status |
 |-----|-------|-----------|--------|
-| W2-A | τ-värden låses efter per-steg-entropi (top_logprobs) + D(τ)-kurvan (Modul 6) | config.py | D-002/D-007/D-016 fattade; τ-lås väntar på kurvorna |
+| W2-A | τ-värden för Auditors/Innovators/Chaos Pilots | config.py | **LÅST D-019**: Auditors=0.2, Innovators=0.7, Chaos GPT-4o=1.3, Chaos Claude=0.9 (modell-asymmetrisk; per-modell-τ W1-A skjuts till Del 2) |
 | M3 | Hur kalibreras α, β, δ, ε (shrinkage), m (count-golv)? Sensitivity analysis-plan? | scorer.py | Öppet — schemalägg explicit före scorer-lås |
 | Trösklar | Alla fyra cosine-trösklar | backtester.py, deduplicator.py | **LÅST D-017**: delta=0.70, theta_match=0.55, theta_absens=theta_novelty=0.30 |
-| Basel III | SVB-target-absens mot Basel III | data/corpus/ | **FATTAT D-017**: "underrepresenterat" — Basel III stannar i korpusen |
- 
------
+| Basel III | SVB-target-absens mot Basel III | data/corpus/ | **FATTAT D-018**: exkluderad som out-of-scope; CosSim=0.591 redovisas som H5-notering |

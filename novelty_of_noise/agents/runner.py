@@ -46,12 +46,15 @@ def build_cohorts_from_config() -> list[TemperatureCohort]:
     cohorts = []
     for cohort_name, cohort_cfg in TEMPERATURE_COHORTS.items():
         for model_cfg in MODELS:
+            provider = model_cfg["provider"]
+            # tau_per_provider overrides the global tau for asymmetric cohorts (D-019)
+            tau = cohort_cfg.get("tau_per_provider", {}).get(provider) or cohort_cfg["tau"]
             cohorts.append(
                 TemperatureCohort(
                     name=cohort_name,
-                    tau=cohort_cfg["tau"],
+                    tau=tau,
                     weight=cohort_cfg["weight"],
-                    model_provider=model_cfg["provider"],
+                    model_provider=provider,
                     model_name=model_cfg["model"],
                 )
             )

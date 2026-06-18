@@ -1,15 +1,19 @@
 # RESEARCH NOTE: Centraliserar alla tunbara parametrar. Hyperparameter sensitivity
 # analysis (M3) körs genom att ändra denna fil. En prompt, en källa (D-014).
 
-# PROVISIONAL — låses efter Modul 6 kalibrering (D-002, D-016)
+# LÅST — tau-värden empiriskt bekräftade av D(τ)-kurvan, Modul 6 (D-019).
+# Chaos Pilots är modell-asymmetriska: GPT-4o τ=1.3 (ingång i högentropi-regim,
+# H_k-inflexion vid 1.1->1.3), Claude τ=0.9 (API-gräns max=1.0; D-019, D-020).
 TEMPERATURE_COHORTS = {
     "auditors":     {"tau": 0.2,  "weight": 0.50, "fraction": 0.25},
     "innovators":   {"tau": 0.7,  "weight": 0.35, "fraction": 0.50},
-    "chaos_pilots": {"tau": 1.3,  "weight": 0.15, "fraction": 0.25},
+    "chaos_pilots": {
+        "tau": 1.3,                              # GPT-4o: högentropi-regim (D-019)
+        "tau_per_provider": {"anthropic": 0.9},  # Claude: API max temp=1.0 (D-019, D-020)
+        "weight": 0.15,
+        "fraction": 0.25,
+    },
 }
-# RESEARCH NOTE: tau-värden är PROVISIONAL tills Modul 6 producerat per-steg-entropi
-# (top_logprobs, GPT-4o) och D(tau)-kurvan (båda modellerna). D(tau) är primärt
-# underlag för tau-låset. W2-A. D-002/D-016.
 
 TAU_SWEEP = [0.1, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 2.0]
 ENTROPY_SAMPLES_PER_TAU = 50
