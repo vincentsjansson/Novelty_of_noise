@@ -315,6 +315,18 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 - **Beslutat av**: Projektägare
 -----
 
+## D-022 — Operationalisering av D-010:s rank-konkordansmätning i proxy_bundle.py
+
+- **Datum**: 2026-06-18
+- **Kategori**: Metod
+- **Fråga**: D-010 kräver att "korrelationen mellan N(j) och AnomalyScore är okänd och mäts". proxy_bundle.py måste konkret operationalisera detta. Vilket statistiskt mått används för att kvantifiera rank-konkordansen?
+- **Valt alternativ**: **Spearmans ρ** beräknad över N(j)-ranklistan mot AnomalyScore-ranklistan (scipy.stats.spearmanr). Rapporteras som `n_vs_anom_spearman_rho` med p-värde. Motivering: rang-baserat mått bevarar D-010:s framing ("rangordnar N(j) corpus-novela scenarier lika bra?") utan att anta linjärt samband mellan de två signalerna.
+- **Förkastade alternativ**: Pearsons r (antar linjärt samband mellan de kontinuerliga skalorna — omotiverat), Kendalls τ (mer robust men svårare att kommunicera i PoC-rapport), ingen korrelationsmätning (tappar den kvantitativa kärnan i D-010).
+- **Motivering**: D-010 ställer en empirisk fråga om rang-ordning. Spearman ρ mäter exakt det. Ett hög ρ är ett PoC-fynd (N(j) proxar corpus-novelty); ett lågt ρ visar att signalerna divergerar — informativt, inte ett misslyckande.
+- **Påverkar moduler**: validation/proxy_bundle.py (n_vs_anom_spearman_rho, n_vs_anom_spearman_p), PoC-rapport (diskussionsavsnitt D-010)
+- **Beslutat av**: AI-kollaboratör (implementationsbeslut inom D-010:s ram; ej eskalerat)
+-----
+
 ## Öppna beslut (ej fattade — Claude Code ska INTE anta dessa)
 
 | Ref | Fråga | Blockerar | Status |

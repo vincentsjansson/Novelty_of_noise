@@ -46,7 +46,7 @@ class ProxyBundle:
     best_match_n_score: float | None
     best_match_anom_score: float
 
-    # --- Top-K novelty fraction (N(j) ranking) ---
+    # --- Top-K corpus-novelty fraction (N(j) ranking) ---
     k_evaluated: int               # min(k, len(ranked scenarios))
     novel_count_at_k: int          # count of top-K(N) with AnomalyScore >= theta_absens
     novel_fraction_at_k: float
@@ -79,7 +79,7 @@ def evaluate(
         target_text: Canonical description of the target event (e.g. SVB bank run).
             Embedded on demand; cached by embedder across calls.
         embedder: Embedder instance for target_text → embedding.
-        k: Top-K cutoff for novelty-fraction metrics.
+        k: Top-K cutoff for corpus-novelty-fraction metrics.
         theta_match: CosSim threshold for "discovery" (D-017).
         theta_absens: CosSim threshold below which a scenario is corpus-novel (D-017).
 
@@ -134,7 +134,7 @@ def evaluate(
     anom_rank_map = {s.canonical_text: i + 1 for i, s in enumerate(anom_sorted)}
     best_rank_anom = anom_rank_map.get(best_scenario.canonical_text, 0)
 
-    # --- Top-K novelty fraction ---
+    # --- Top-K corpus-novelty fraction ---
     k_eff = min(k, len(ranked))
     top_k = ranked[:k_eff]
     novel_count = sum(1 for s in top_k if s.anomaly_score >= theta_absens)
