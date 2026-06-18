@@ -296,11 +296,30 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 - **AMENDMENT efter körning (2026-06-18)**: Rotorsaken för tau≥1.1 var **inte** kreditbrist utan ett hårt API-gränsvärde: Anthropic-API:t accepterar inte temperature > 1.0 (`temperature: range: 0..1`). D_claude för tau=1.1–2.0 är strukturellt otillgänglig — inte ett temporärt tillstånd. fill_claude_only.py lyckades för tau=0.7 (n=50, D_claude=0.304) och bekräftade att tau=0.9 (n=50) var korrekt sedan tidigare. KÄND BEGRÄNSNING (permanent): D_claude-cross-checken täcker tau=0.1–0.9 (Claude:s max temperatur = 1.0). Ska redovisas i PoC-rapport.
 -----
 
+## D-021 — Lås N(j)-hyperparametrar efter M3 sensitivity analysis
+
+- **Datum**: 2026-06-18
+- **Kategori**: Kalibrering
+- **Fråga**: M3 sensitivity analysis (analysis/sensitivity_m3.py) kördes mot 500 parameteruppsättningar (α × β × ε × k) och 8 kanoniska testfall med 7 designkrav från D-011. Vilka värden låses?
+- **Valt alternativ**:
+  - **α = 5.0** (logistisk branthet) — räckvidd 2–12 testades; α≥5 krävs för att S4 (innovator-heavy) skiljs från S1 (corpus-novel) vid β≥0.5.
+  - **β = 0.5** (logistisk tröskelposition) — centralt värde; φ måste överstiga 0.5 för att σ>0.5. Alla β-värden passerade men 0.5 ger symmetrisk behandling av chaos-skevhet.
+  - **ε = 0.05** (Laplace-shrinkage i φ-nämnaren) — ε-parametern visade sig ha nästintill nolleffekt på constraintpassning i intervallet 0.01–0.50 (ingen bindande constraint). Behålls som 0.05 i enlighet med ursprunglig D-011-intention: explicit shrinkage-semantik, inte numeriskt nollskydd.
+  - **k = 3** (K_SHRINKAGE i c_total/(c_total+k)-termen) — ger C1-marginal 0.237 (N(S1)=0.618 vs N(S3)=0.381). k=5 hade gett marginal 0.274 men sänker N(S1) till 0.547. Projektägaren valde k=3.
+  - **COUNT_FLOOR = 2** — scenarion med c_total < 2 exkluderas från rankningslistan.
+- **Analytiskt stöd**: 455/500 parameteruppsättningar klarade alla krav → problemet är underbestämt i detta rum; de valda värdena är robusta, inte kritiskt precisa.
+  - N(S1_svb_type)=0.618, N(S3_chaos_2)=0.381, N(S5_consensus)=0.122, separation=0.496.
+- **Förkastade alternativ**: Alt B (k=5) — stärker Faktor 2-marginalen men valdes bort av projektägaren. (α=12, β=0.75) — maximal separation men nästintill binär logistik ger sämre gradientstyning.
+- **Motivering**: D-011:s intention (Faktor 2, ε-shrinkage) är uppfylld vid dessa värden. Systemet är inte känsligt för exakta värden inom det testade parameterrummet — stability-by-design, inte precisionskalibrering.
+- **Påverkar moduler**: config.py (ALPHA/BETA/EPSILON/K_SHRINKAGE/COUNT_FLOOR — nu låsta), processing/scorer.py (låses upp), processing/deduplicator.py (låses upp)
+- **Beslutat av**: Projektägare
+-----
+
 ## Öppna beslut (ej fattade — Claude Code ska INTE anta dessa)
 
 | Ref | Fråga | Blockerar | Status |
 |-----|-------|-----------|--------|
 | W2-A | τ-värden för Auditors/Innovators/Chaos Pilots | config.py | **LÅST D-019**: Auditors=0.2, Innovators=0.7, Chaos GPT-4o=1.3, Chaos Claude=0.9 (modell-asymmetrisk; per-modell-τ W1-A skjuts till Del 2) |
-| M3 | Hur kalibreras α, β, δ, ε (shrinkage), m (count-golv)? Sensitivity analysis-plan? | scorer.py | Öppet — schemalägg explicit före scorer-lås |
+| M3 | Hur kalibreras α, β, δ, ε (shrinkage), m (count-golv)? Sensitivity analysis-plan? | scorer.py | **LÅST D-021**: α=5.0, β=0.5, ε=0.05, k=3, COUNT_FLOOR=2 |
 | Trösklar | Alla fyra cosine-trösklar | backtester.py, deduplicator.py | **LÅST D-017**: delta=0.70, theta_match=0.55, theta_absens=theta_novelty=0.30 |
 | Basel III | SVB-target-absens mot Basel III | data/corpus/ | **FATTAT D-018**: exkluderad som out-of-scope; CosSim=0.591 redovisas som H5-notering |

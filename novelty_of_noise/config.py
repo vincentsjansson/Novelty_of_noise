@@ -19,14 +19,17 @@ TAU_SWEEP = [0.1, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 2.0]
 ENTROPY_SAMPLES_PER_TAU = 50
 TOP_LOGPROBS_K = 20  # Antal kandidater per position för per-steg-entropi (D-016)
 
-# Hyperparametrar — ALLA är PROVISIONAL tills M3 sensitivity analysis (D-011)
+# LÅST — hyperparametrar bekräftade av M3 sensitivity analysis (D-021).
+# 455/500 parameteruppsättningar klarade alla designkrav (D-011, Faktor 2) →
+# systemet är robust; värdena är inte precisionskalibrerade utan stabila val.
 ALPHA = 5.0      # logistisk branthet i sigma(alpha*phi - beta)
 BETA = 0.5       # logistisk tröskelposition
-# RESEARCH NOTE: EPSILON är explicit Laplace-shrinkage i phi-nämnaren — INTE bara
-# division-by-zero-skydd. Kalibreras mot data i M3. D-011.
+# RESEARCH NOTE: EPSILON är explicit Laplace-shrinkage i phi-nämnaren — INTE
+# division-by-zero-skydd. Visade sig ha nästintill nolleffekt på M3-constraints
+# i intervallet 0.01–0.50; behålls som 0.05 för shrinkage-semantik. D-021.
 EPSILON = 0.05
 K_SHRINKAGE = 3  # shrinkage-konstant i N(j)-nämnaren: c_total/(c_total + K_SHRINKAGE)
-COUNT_FLOOR = 2  # scenarier med c_total < COUNT_FLOOR flaggas som "single-agent, ofiltrerat"
+COUNT_FLOOR = 2  # scenarier med c_total < COUNT_FLOOR exkluderas från rankningslistan
 
 # LÅST — kalibrerade mot all-MiniLM-L6-v2 i embedding_characterization.py (D-017)
 # Observerade fördelningar: related mean=0.657 max=0.730, middle mean=0.390, unrelated max=0.261
