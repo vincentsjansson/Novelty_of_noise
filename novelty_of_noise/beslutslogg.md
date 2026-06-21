@@ -389,3 +389,124 @@ Varje ändring bevarar tidigare beslut — aldrig tysta överskrivningar.
 | M3 | Hur kalibreras α, β, δ, ε (shrinkage), m (count-golv)? Sensitivity analysis-plan? | scorer.py | **LÅST D-021**: α=5.0, β=0.5, ε=0.05, k=3, COUNT_FLOOR=2 |
 | Trösklar | Alla fyra cosine-trösklar | backtester.py, deduplicator.py | **LÅST D-017**: delta=0.70, theta_match=0.55, theta_absens=theta_novelty=0.30 |
 | Basel III | SVB-target-absens mot Basel III | data/corpus/ | **FATTAT D-018**: exkluderad som out-of-scope; CosSim=0.591 redovisas som H5-notering |
+
+-----
+## D-026 — SVB-backtestresultat: negativt utfall mot C2; N(j)-AnomalyScore-korrelation svag
+
+- **Datum**: 2026-06-19
+- **Kategori**: Metod / Validering
+- **Run-id**: `ensemble_run_20260618T221408Z` (58 API-anrop, 81 rankade scenarios, 7 069 corpus-chunks)
+- **Fråga**: Vad visade SVB-backtestet om (i) C2-kravet — slå minst en baseline — och (ii) D-010:s empiriska hypotes att N(j) rangordnar corpus-novela scenarier högt?
+
+### Observerade mätvärden (loggade som de är, utan justering)
+
+| Mätvärde | Värde | Notering |
+|----------|-------|---------|
+| Baselines slagna | **0/3** | naive_freq: tie (81 vs 81); IF: 75 vs 81 → IF vinner; flat-τ: tie (81 vs 81) |
+| SVB-proxy N(j)-rank | **81/81** | Sist på N(j)-listan |
+| SVB-proxy AnomalyScore-rank | **80/81** | Näst sist |
+| best_match CosSim | **0.387** | Under θ_match = 0.55 — ingen scenario-match |
+| Spearman ρ(N(j), AnomalyScore) | **0.286** (p=0.010) | Svag positiv, signifikant |
+| Relativ corpus-novelty | **0.9958** | 99.6 % av de 7 069 corpus-chunkarna har lägre CosSim mot SVB-target än det bäst-matchande ensemblescenariot |
+| Ensemble-diversitet D | **0.724 ± 0.170** | W1 (diversitet) adresserad |
+| Inter-modell-diversitet | **0.761** | Claude vs GPT-4o |
+
+### Tolkning (inte mjukad)
+
+**C2 uppnåddes inte.** Ensemblen slog ingen av de tre baselines på SVB-proxy-ranking.
+
+**D-010:s hypotes fick svagt och delvis negativt svar.** D-010 formulerade korrelationen mellan N(j) och AnomalyScore som en *testbar* hypotes, inte en definition. Testet ger ρ=0.286 — signifikant men svag. SVB-proxyn, det enda externvaliderade testscenariot, rankas sist av N(j). D-010 kan inte sägas bekräftad.
+
+**D-024:s förväntan uppfylls inte.** D-024 motiverade Alt E med att "ensemblen rankar SVB-liknande scenarier högt i N(j)-listan". Utfallet är det motsatta: SVB-proxyn rankas 81/81. Relativ corpus-novelty 0.9958 är ett separat mätvärde (corpus-fördelning vs. target) och ersätter inte N(j)-rankingen som validering av C2.
+
+**flat-τ-ablationen ger tie.** Temperaturspridningens marginalvärde för SVB-proxy-rankingen är noll — ensemblen med full kohortstruktur presterar identiskt som ablationen utan temperaturvariation på detta mätvärde.
+
+**IF slår ensemblen (75 vs 81).** En Isolation Forest tränad direkt på corpus-chunk-embeddings placerar SVB-proxyn högre än N(j) gör. Det är ett informativt utfall enligt D-013:s utökade accept/reject-tabell, inte ett bortförklarat nollresultat.
+
+### Öppna frågor — OLÖSTA, avgörs i separat analys
+
+**(a) Är SVB corpus-novel mot DENNA korpus?**  
+best_match CosSim 0.387 mäter target mot ensemblescenarier. Relativ novelty 0.9958 mäter target mot alla 7 069 corpus-chunks. Ingendera svarar direkt på om SVB-mekanismens komponenter (duration mismatch, likviditetsrisk, koncentrerade insättare, social-media-bank-run) faktiskt finns representerade i corpus-chunkarna på chunk-nivå — inte som dokumentsammanfattning.
+
+**(b) Vad tillför temperaturspridningen givet att flat-τ-ablationen gav tie?**  
+Chaos Pilots-kohortens faktiska bidrag till den rankade listan (scenarier som överlever dedup och COUNT_FLOOR och är unika för hög-τ-körning) är okänt. Tie på SVB-proxy-ranking isolerar inte om kohortstrukturen tillför andra scenarier, bara att den inte tillför SVB-discovery.
+
+**(c) Varför domineras top-5 av meta-scenarier?**  
+Rank 1 ("Core Mechanism"), 3 ("Cascade Pathway"), 4 ("Why Standard Frameworks Miss This") är sektionsrubriker eller abstrakta mekanismbeskrivningar, inte fullständiga riskscenarier. Problemets ursprung (prompt-format, scenario-extraktion, dedup-logik) är oidentifierat.
+
+- **Valt alternativ**: Resultaten dokumenteras oförändrade. Inga parametrar re-kalibreras och ingen kod ändras i denna post. Fråga (a)–(c) är separata empiriska frågor — de avgörs i uppföljande analys, inte retroaktivt mot denna körning.
+- **Förkastade alternativ**: (1) Tolka 0/3 som "förväntat utfall per D-006/D-013-confounders" och gå vidare utan uppföljning — confounders finns men utesluter inte systemfel; de måste prövas, inte antas. (2) Re-kalibrera hyperparametrar omedelbart utan att förstå om felet sitter i kördata, scenario-extraktion eller metoddesign — post hoc-optimering mot det backtestet ska motverka. (3) Kalla relativ corpus-novelty 0.9958 för "stark indikator" — måttet mäter chunk-fördelningsgleshet, inte SVB-rankingen i N(j); de är separata och det förra kompenserar inte det senare.
+- **Påverkar moduler**: PoC-rapport (backtestsektion, C2-redovisning, H5-ärlighetsnotering), experiment_protokoll (accept/reject-tabell)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+
+-----
+## D-027 — Parsningsbugg i _parse_scenarios: strukturfragment dominerar N(j)-listan; ogiltigförklaring av förorenade resultat
+
+- **Datum**: 2026-06-21
+- **Kategori**: Metod / Infrastruktur
+- **Fråga**: Top-10 N(j)-listan domineras av strukturfragment — "**Core Mechanism**" (rank 1), "**Cascade Pathway**" (rank 3), "**Why Standard Frameworks Miss This**" (rank 4), "## Framing Note" (rank 7), m.fl. 0/10 top-N(j) är konkreta riskscenarier. Var uppstår fragmenten, och vad gör fyndet med resultat från ensemble_run_20260618T221408Z?
+
+### Fynd (empiriskt fastslaget, 2026-06-21)
+
+**Mekanism**: `_parse_scenarios` i `agents/runner.py` (rad 290–328) har en fallback-split på `\n\n` (dubbel radbrytning) som aktiveras när ingen numrerad listmarkering hittas. Claude-agenter (alla 29/29) skriver `## Scenario N:`-formaterade markdown-dokument med fetstilsrubriker separerade från sin brödtext av blanka rader:
+
+```
+## Scenario 1: [Titel]
+
+**Core Mechanism**
+
+[brödtext]
+
+**Cascade Pathway**
+
+[kaskaddiagram]
+
+**Why Standard Frameworks Miss This**
+
+[förklaring]
+```
+
+Fallback-spliten styckar `**Core Mechanism**\n\n[brödtext]` i två delar:
+- `**Core Mechanism**` → eget "scenario" (len=18)
+- `[brödtext]` → eget "scenario"
+
+Rubrikerna existerade i modellens raw_output; de skapades inte av extraktionssteget. Men de ska inte vara egna scenarios.
+
+**Kvantifiering**:
+- 210/1084 parsade scenarios (19,4%) är strukturfragment (< 8 ord, startar med `#`/`**`/`---`)
+- `**Core Mechanism**` som fristående text: 8 förekomster (4 från `innovators_11_anthropic`, 4 från `chaos_pilots_0_anthropic`)
+- `**Cascade Pathway**`: 4 förekomster, `**Why Standard Frameworks Miss This**`: 3 förekomster
+
+**Varför de rankar högt i N(j)**:
+Auditor-agenter (τ=0.2) skriver `### Core Mechanism\n[text]` utan blankrad — header och text stannar i ett block → c_aud=0 i rubrikklustren. Innovator- och chaos-agenter (τ=0.7/0.9/1.3) skriver `**Core Mechanism**\n\n[text]` med blankrad → fragmenteras → bidrar till rubrikklustren. Effekt:
+
+φ(j) = (c_chaos − c_aud) / (c_total + ε) = (4 − 0) / (8,05) = 0,497
+
+σ(α·φ − β) = σ(5×0,497 − 0,5) = σ(1,985) = 0,879 (mot σ(−0,5) = 0,378 vid flat-τ)
+
+**φ-mekanismen belönar i praktiken en markdown-formateringsskillnad** (fetstilsrubrik vs. level-3-rubrik) snarare än en temperaturinducerad semantisk skillnad. Det är ett systemfel, inte ett informativt signal.
+
+- **Valt alternativ**: Fyndet loggas omedelbart. Resultaten ogiltigförklaras explict (se nedan). Fixen implementeras imorgon — INTE i denna session.
+
+  **Fix (loggas nu, implementeras vid nästa session): Alternativ A** — primär split på `## Scenario N:`-markörer FÖRE `\n\n`-fallback i `_parse_scenarios`. Hela scenario-blocket (titel + mekanism + kaskad + BCM-respons) returneras som EN sträng per scenario. Täckningsverifiering genomförd: 0/29 Claude-agenter saknar `## Scenario`-header i sin raw_output — 100% täckning. GPT-4o-agenter berörs inte (de använder numrerade listor som redan hanteras av det primära splitmönstret). Villkor: regex-mönstret utökas vid implementering om ett alternativt numreringsschema utan `##`-header identifieras i rådata; om täckning understiger 100% faller fixen tillbaka till utökad lista av markörer.
+
+- **OGILTIGFÖRKLARADE RESULTAT** — mätta på förorenad parsningsdata, får EJ citeras tills omkörning på ren data (med fixad parser) är genomförd:
+  - **Spearman ρ(N(j), AnomalyScore) = 0,286** — rankingkorrelationen beräknades på en lista där 5/10 top-N(j) är rena strukturfragment; ρ-värdet mäter delvis fragmentens placering, inte korrelationen mellan de två signalerna för faktiska scenarier.
+  - **Top-5/top-10 N(j)-sammansättning** — 0/10 är konkreta scenarier; all analys av "vad rankas högt" är ogiltig.
+  - **Flat-τ temperaturanalys (Uppgift 3, session 2026-06-20)**: överlapp 6/20, φ-fördelning för top-20, "pure chaos"-scenarier (rank 3, 4, 15) — hela analysen räknades på förorenad lista. φ-fördelningen är specifikt ogiltig eftersom φ-mekanismen nu är visat korrupt.
+
+- **BESTÅR — påverkas inte av parsningsfelet**:
+  - **SVB-proxy rankas 81/81 i N(j) och 81/81 i flat-τ** — SVB-scenariot genererades inte av ensemblen; dess rankingposition påverkas inte av att toppositionerna upptas av fragment.
+  - **best_match CosSim = 0,387** (under θ_match=0,55) — cosmärdesberäkning mot SVB-target är oberoende av N(j)-listan.
+  - **D = 0,724 / inter-modell-diversitet = 0,761** — diversitetsmått beräknade på embedding-avstånd mellan scenarios, inte N(j)-ordning.
+  - **Relativ corpus-novelty = 0,9958** — jämförelse SVB-target mot corpus-chunks, oberoende av N(j)-listan.
+  - **D-026:s kärnutfall (negativt backtest mot C2)** — ensemblen slog 0/3 baselines på SVB-proxy-ranking; detta utfall kvarstår oförändrat oavsett om toppositionerna är fragment eller scenarier.
+  - **Kohortasymmetrin Claude vs GPT-4o** (31,6 vs 5,9 sc/agent) — detta är ett faktum om parsningsutfallet, inte om N(j)-rankingen, och bekräftar nu behovet av fixen.
+
+- **Förkastade alternativ**:
+  - *Alternativ B (post-split header-filter)* — lägger ett filter efter `\n\n`-spliten som kasserar fragment med < 8 ord och rubrikmarkering. Lapar symptomet men lämnar grundsplitten kvar; missar blandtyps-fragment (type 3) som startar med `### Core Mechanism\n[text]`. Avvisat.
+  - *Att inte ogiltigförklara resultaten* — låter ρ=0,286, temperaturanalysen och top-N(j)-sammansättningen citeras som om de vore rena. Pre-registreringsdisciplinen förbjuder retroaktiv framing; om dessa siffror används i PoC-rapporten utan flaggning är de missvisande.
+  - *Implementera fixen omedelbart i denna session* — sessionsregeln är inga kodändringar; fixen kräver dessutom testning mot full rådata (alla 29 Claude-agenter, alla 5 GPT-4o-format) och en ny scorer/backtester-körning. Avvisat.
+
+- **Påverkar moduler**: `agents/runner.py` (`_parse_scenarios`, rad 290–328), `data/raw/` (omparsning krävs — råtexten i ensemble_run_20260618T221408Z.json räcker, ingen ny API-körning), samtliga nedströmsmoduler (`processing/deduplicator.py`, `processing/scorer.py`, `validation/backtester.py`, `viz/dashboard.py`), PoC-rapport (backtestsektion, temperaturanalys, ogiltigförklarade siffror)
+- **Beslutat av**: Projektägare + AI-kollaboratör
