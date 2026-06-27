@@ -490,6 +490,8 @@ Auditor-agenter (τ=0.2) skriver `### Core Mechanism\n[text]` utan blankrad — 
 
   **Fix (loggas nu, implementeras vid nästa session): Alternativ A** — primär split på `## Scenario N:`-markörer FÖRE `\n\n`-fallback i `_parse_scenarios`. Hela scenario-blocket (titel + mekanism + kaskad + BCM-respons) returneras som EN sträng per scenario. Täckningsverifiering genomförd: 0/29 Claude-agenter saknar `## Scenario`-header i sin raw_output — 100% täckning. GPT-4o-agenter berörs inte (de använder numrerade listor som redan hanteras av det primära splitmönstret). Villkor: regex-mönstret utökas vid implementering om ett alternativt numreringsschema utan `##`-header identifieras i rådata; om täckning understiger 100% faller fixen tillbaka till utökad lista av markörer.
 
+  **Tillägg (2026-06-22):** Täckningskoll Steg 1 (omparsningssession). GPT-4o, D-027:s specifika buggklass (header skild från kropp via `\n\n`-fallback): 0/171 enheter — bekräftat, "berörs inte" gäller för DENNA buggklass. Separat, pre-existerande buggklass identifierad och INTE täckt av ovanstående påstående: preamble-läckage, 18/171 enheter (10,5%) — en introduktionsmening (20–47 ord) felaktigt inkluderad som scenario-enhet 0, eftersom parsarens längdvillkor (`len(p.split()) < 10`) endast filtrerar korta fragment, inte långa preambles. Loggas som D-028b; åtgärdas i Steg 2 av omparsningssessionen, samma körning som D-027 Alt A.
+
 - **OGILTIGFÖRKLARADE RESULTAT** — mätta på förorenad parsningsdata, får EJ citeras tills omkörning på ren data (med fixad parser) är genomförd:
   - **Spearman ρ(N(j), AnomalyScore) = 0,286** — rankingkorrelationen beräknades på en lista där 5/10 top-N(j) är rena strukturfragment; ρ-värdet mäter delvis fragmentens placering, inte korrelationen mellan de två signalerna för faktiska scenarier.
   - **Top-5/top-10 N(j)-sammansättning** — 0/10 är konkreta scenarier; all analys av "vad rankas högt" är ogiltig.
@@ -510,3 +512,475 @@ Auditor-agenter (τ=0.2) skriver `### Core Mechanism\n[text]` utan blankrad — 
 
 - **Påverkar moduler**: `agents/runner.py` (`_parse_scenarios`, rad 290–328), `data/raw/` (omparsning krävs — råtexten i ensemble_run_20260618T221408Z.json räcker, ingen ny API-körning), samtliga nedströmsmoduler (`processing/deduplicator.py`, `processing/scorer.py`, `validation/backtester.py`, `viz/dashboard.py`), PoC-rapport (backtestsektion, temperaturanalys, ogiltigförklarade siffror)
 - **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+## D-028 — FÖRSLAG (EJ FATTAT): A/B-prompt-test — konkreta incidenter vs. kategoriframing
+
+- **Datum**: TBD (fastställs efter A/B-körningen)
+- **Kategori**: Metod
+- **Status**: FÖRSLAG — EJ FATTAT. Fastställs efter att A/B-körningen visat empirisk skillnad. TEST_PROMPT i config.py (D-014) ändras INTE förrän beslutet är fattat och loggat. Trösklarna märkta `[LÅS FÖRE KÖRNING]` ska sättas och låsas innan körningen startar — annars är jämförelsen efterhandsanpassad och bryter pre-registreringen.
+
+- **Fråga**: TEST_PROMPT:s ordval ("cascading, systemic, or cross-domain risks") *korresponderar* med modellens sektionsrubriker i råoutput ("Cascade Pathway", "Cross-Domain Impact", "Why Standard Frameworks Miss This"). Korrespondensen är lexikal för "cascading"→"Cascade Pathway", "cross-domain"→"Cross-Domain Impact" och för villkorssatsen "would not appear in standard…"→"Why Standard Frameworks Miss This". För "systemic"→"Core Mechanism" är kopplingen en tolkningsbro (systemisk risk → mekanismförklaring), inte ett ordagrant eko, och behandlas som svagare bevis. **Korrespondens är inte kausalitet** — att rubrikerna liknar promptens ord visar inte att orden *orsakar* rubrikerna. Bidrar prompten till meta-tunga, kategoriska (snarare än konkreta) outputs oberoende av parsningsfelet (D-027), och ska den bytas inför nästa omgång?
+
+- **Hypotes som testas i A/B**: ALT_PROMPT (processinstruktion + explicit "without headings"-direktiv) ger fler konkreta scenarier (typ 1 per Uppgift A-klassificeringen) och färre strukturfragment (typ 2) än TEST_PROMPT, mätt under den fixade parsern (D-027).
+
+- **Tolkningsgräns / confounder (deklareras FÖRE körning)**: ALT_PROMPT skiljer sig från TEST_PROMPT på fyra dimensioner samtidigt:
+  1. Framing: "risk scenarios" (kategori) → "concrete incidents" (instans)
+  2. Tillagt formatdirektiv: "without headings or bullet points" (fanns ej i TEST_PROMPT)
+  3. Innehållsdirektiv: kategoritermer ("cascading/systemic/cross-domain") → processinstruktion ("triggering event → failure chain → first failure")
+  4. Ramverksreferens: namngiven ("ISO 22301 guidelines or WEF risk reports") → generisk ("standard business continuity planning processes")
+
+  A/B:t är därför ett **paket-test, inte en enkelvariabel-ablation**. Det medvetna valet (kvotkostnad: 58 anrop/arm) är att inte isolera dimensionerna.
+  - Designen KAN stödja: *"ALT_PROMPT ger renare och mer konkret output än TEST_PROMPT."*
+  - Designen KAN INTE stödja: *"ordvalsekot (dimension 4) orsakade meta-texten."* Det kräver en isolerad enkelvariabel-körning. Det starkare kausala påståendet får **inte** skrivas ut i PoC-rapporten på denna körnings grund — det ska anges som confounder/öppen fråga.
+
+- **Framgångskriterier**:
+
+  *Primära — konkrethet (det A/B:t designades för):*
+  - Strukturfragment (typ 2) sjunker **≥ 50%** i ALT-armen relativt TEST-armen. (OBS: baslinjen 19,4% gäller den *trasiga* parsern; jämförelsen ska göras under fixad parser i båda armarna — se Förkrav.)
+  - **≥ 80%** av parsade enheter i ALT-armen är typ-1-scenarier (konkret incident med utlösare + kedja), inte rubrik-/mekanismblock.
+
+  *Guard — icke-regression på produkten (får INTE offras för renhet):*
+  - Intra-ensemble-diversitet D i ALT-armen får inte falla väsentligt under TEST-armen. Tröskel: **ΔD ≥ [LÅS FÖRE KÖRNING]** (förslag: relatera till observerad intra-ensemble-spridning σ = 0,170 från denna körning, t.ex. ΔD ≥ −0,05 ≈ −0,3σ; det exakta värdet sätts från Fas 0:s D(τ)-karaktärisering, **intuiteras inte** — cosine-avstånd i MiniLM:s komprimerade rum är inte portabla från magkänsla).
+  - AnomalyScore-fördelningen över rankade scenarier i ALT-armen får inte vara väsentligt lägre/snävare än TEST-armen. Rapportera **median + IQR** i båda armarna; "väsentligt" konkretiseras som **[LÅS FÖRE KÖRNING]**.
+
+  *Motivering för guarden:* ALT_PROMPT:s processinstruktion ("triggering event → step-by-step failure chain → which function fails first") styr mot **linjära kausalkedjor**. Den novelty systemet säljer sitter ofta i den oväntade *kombinationen* (bisociation, Koestler), inte i en ren orsakskedja. En prompt kan därför vinna på konkrethet och samtidigt trycka bort de kombinatoriskt nya fallen. Konkrethet utan novelty är inte produkten — därför mäts D och AnomalyScore i båda armarna, inte bara fragment/typ-1.
+
+- **Beslutsregel** (tre utfall):
+  1. **BYT** (TEST_PROMPT → ALT_PROMPT): om de primära kriterierna är uppfyllda (fragment −≥50%, typ-1 ≥80%) **OCH** guarden hålls (ΔD och AnomalyScore-fördelning inom låsta gränser). Logga som D-028 BESLUT med ny run-id; bytet i config.py görs i **samma commit** som loggraden.
+  2. **BEHÅLL** (parsningsfixen räcker): om de primära kriterierna är marginella eller ej uppfyllda. Parsningsfixen (D-027) bär konkrethetsförbättringen; TEST_PROMPT behålls. Logga som D-028 BESLUT "ej byta".
+  3. **BLOCKERAT BYTE** (renare men sämre produkt): om de primära kriterierna är uppfyllda **MEN** guarden bryts (ALT sänker D eller AnomalyScore väsentligt). TEST_PROMPT behålls trots renare output. Detta utfall dokumenteras explicit — det är hela poängen med guarden: en renare prompt som krymper scenariorymden är en **regression, inte en förbättring**. Logga som D-028 BESLUT "blockerat — renhet vs novelty-tradeoff".
+
+- **Förkrav innan A/B:ts siffror får tolkas**:
+  - **GPT-4o-täckningskollen** (omparsningssessionens Steg 1) MÅSTE vara körd och ren först. Annars är TEST-armens "rena" baslinje asymmetriskt smutsig (ren Claude, fragmenterad GPT-4o) och fragment-jämförelsen meningslös.
+  - **ALT_PROMPT:s egen parser-täckning verifieras på faktisk ALT-output** innan siffrorna litas på. "Without headings" tar bort `## Scenario N:`-markören. Numreras incidenterna fångar den numrerade primärspliten dem; annars faller de till `\n\n`-fallbacken — korrekt endast om varje incident verkligen är *en* paragraf. Skriver modellen flera paragrafer per incident fragmenterar `\n\n` igen (nu på paragrafstycken i stället för rubriker) — samma buggklass som Uppgift A i ny förklädnad. Mät korrekt avgränsning av 5 incidenter per agent före A/B-tolkning.
+
+- **Förkastade alternativ**:
+  - *Byta TEST_PROMPT tyst utan A/B* — förbjudet per pre-registreringsdisciplinen.
+  - *Behålla TEST_PROMPT utan att ens testa* — missar informationen om prompt-effekten är real.
+  - *Skriva ut "ordvalsekot orsakade meta-texten" som kausalt fynd på paket-testets grund* — confoundat (se Tolkningsgräns); kräver enkelvariabel-ablation.
+  - *Bedöma A/B enbart på konkrethet (fragment/typ-1) utan diversitets-/novelty-guard* — optimerar mot renhet och kan dölja en novelty-regression; avvisat.
+
+- **Påverkar moduler**: config.py (TEST_PROMPT, D-014), data/raw/ (ny körning), agents/runner.py (parser-täckning för ALT-format), processing/scorer.py, processing/diversity.py, validation/backtester.py, PoC-rapport (A/B-sektion + tolkningsgräns/confounder-notering)
+- **Beslutat av**: TBD efter A/B-körning
+-----
+## D-028b — Fix: preamble-läckage i GPT-4o-parsning (separat från D-027)
+
+- **Datum**: 2026-06-22
+- **Kategori**: Infrastruktur
+- **Fråga**: Steg 1 (omparsningssessionen 2026-06-22) identifierade att `_parse_scenarios` felaktigt inkluderar GPT-4o-agenters introduktionsmening som scenario-enhet 0. Orsak: längdvillkoret `len(p.split()) < 10` filtrerar endast korta fragment — introduktionsmeningarna (23–47 ord) passerar och inkluderas. 18/171 enheter (10,5%) påverkade i originaldata. Buggklassen är separat från D-027:s header-body-fragmentering (Claude-specifik): här är det positional text *före* den numrerade listan (GPT-4o-specifik).
+- **Valt alternativ**: Ändra preamble-droplogiken i `_split_by_numbered_list` (ny hjälpfunktion, separerad från D-027 Alt A:s `_split_by_section_headers`): drop enhet 0 om den INTE startar med en numrerad listmarkör, oavsett ordlängd. Fixen är positionell, inte längdbaserad — text före `1.` är alltid preamble. Implementerat i `agents/runner.py` i samma patch som D-027 Alt A, i tydligt avgränsad hjälpfunktion (`_split_by_numbered_list`).
+- **Utfall**: 18/171 preambles → 0/272 efter fix. 0% preamble-läckage bekräftat på alla 29 GPT-4o-agenter.
+- **Förkastade alternativ**: Höja längdtröskeln generellt (riskerar att filtrera korta, legitima scenarier — adresserar symptomet, inte mekanismen).
+- **Motivering**: Buggen är positionell (text FÖRE listan), inte längdrelaterad — fixen ska matcha mekanismen, inte symptomet. Ingen ny scoring-körning krävs enbart för D-028b; preamble-enheter dedupades bort ändå (de är semantiskt lika och filteras av COUNT_FLOOR), men deras borttagning rensar N(j)-underlagets täljare/nämnare och minskar brus.
+- **Kvarvarande notering**: 1/272 enheter är fortfarande ett fragment: `"## Scenario 5: Infrastructure Temporal Desynchronization"` (auditors_0_anthropic, token_count=2104, max_tokens=2048 — trunkerat). Det är ett datakvalitetsproblem (max_tokens), inte ett parserfel. Parsern returnerar korrekt exakt det som genererades.
+- **Påverkar moduler**: `agents/runner.py` (`_split_by_numbered_list`, `_parse_scenarios`), `data/raw/ensemble_run_20260618T221408Z_reparsed.json`
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+## D-028c — Trunkering: Claude output-kapad vid max_tokens=2048 (alla 29 agenter)
+
+- **Datum**: 2026-06-22
+- **Kategori**: Metod / Datakvalitet
+- **Fråga**: K3–K4 (omparsningssessionen) visade att `token_count=2104` är konstant för samtliga 29 Claude-agenter. Fältet lagrar `msg.usage.input_tokens + msg.usage.output_tokens` (faktisk förbrukning, ej budget). 2104 = 56 prompt + **2048 output** → alla 29 Claude-agenter genererade exakt 2048 outputtokens = alla träffade `max_tokens=2048`-taket. `stop_reason` sparades ej i runner.py (GREN B — oåterkalleligt för denna körning). GPT-4o: variabla token_count (ex. 647 för auditors_0_openai) → GPT-4o är INTE vid taket. Vad innebär detta för resultaten?
+
+### Fynd
+
+**(a) Modellasymmetri (GREN B-proxy):**
+
+Sann facit (stop_reason) saknas. Bästa proxy:
+- Trunkerad: `## Scenario N:`-markeringar < 5 i raw_output, ELLER 5 markeringar men sista scenariots kropp < 15 ord
+- Utfall per kohort (undre gräns — inte facit, men sannolik underskattning):
+
+  | Kohort | Agenter | Proxy-trunkerade | Andel |
+  |--------|---------|-----------------|-------|
+  | Auditors (τ=0.2) | 8 | 7 | 87,5% |
+  | Innovators (τ=0.7) | 13 | 7 | 53,8% |
+  | Chaos Pilots (τ=0.9/1.3) | 8 | 4 | 50,0% |
+  | **Totalt** | **29** | **18** | **62,1%** |
+
+  **De facto-trunkering: 29/29, inte "sannolikt".** Alla 29 Claude-agenter förbrukade exakt 2048 output-tokens. En completion som avslutas naturligt (`end_turn`) landar i praktiken aldrig på exakt budget-taket; att 29 oberoende completions alla gör det är oförenligt med naturlig avslutning. Token-identiteten ger samma slutsats som `stop_reason` hade gett, via en annan väg — den saknade etiketten är inte längre avgörande. Proxy-tabellen ovan (87,5 / 53,8 / 50 %) mäter endast **rubrik-trunkering** (var femte `## Scenario`-rubriken aldrig skrevs) och är en undre gräns på rubriknivå — INTE completion-trunkering. 62,1 % får därför inte läsas som "37,9 % var kompletta"; completion-trunkeringen är 29/29. De 11 agenter som hann skriva alla fem rubrikerna avslutade ändå inom 2048 tokens och är inte bekräftade kompletta.
+
+- GPT-4o: variabla token_count, bekräftat ej vid taket. Modellasymmetrin är ren: Claude kapad, GPT-4o klar.
+- Corpus/SVB-måtten (best_match CosSim = 0,387, relativ corpus-novelty = 0,9958) är **opåverkade** — de mäter SVB mot corpus, oberoende av genererade scenarier.
+
+**K5 (ord/scenario per kohort, reparsad data):**
+Auditors 288 > Chaos 284 > Innovators 269 ord/scenario. K3:s mekanism (auditor-struktur är token-tung: ASCII-diagram, tabeller, nästlade listor) är **riktningsmässigt bekräftad** — auditors ligger högst. Men spännvidden är liten: 288 vs 284 är fyra ord, och den skillnaden bär inte ensam trunkeringsgapet 87,5 % (auditors) vs 50 % (chaos). Ord/scenario förklarar riktningen men inte hela gapet — en andra faktor måste finnas (fler scenario-ansatser, längre preamble, eller annan token-konsumtion före Scenario 5) och är ännu inte identifierad. Mekanismen skrivs INTE som fullständig förklaring av trunkeringssnedheten.
+
+**(b) φ-riktning och rankingkänslighet:**
+
+Trunkeringen innebär att c_aud är systematiskt underestimerat: auditor-agenter saknar en "röst" (Scenario 5) som de aldrig genererade. Vi vet inte om de kapade scenarierna hade matchat befintliga kluster eller öppnat nya. Effekt på φ(j) = (c_chaos − c_aud) / (c_total + ε): uppåtpress för scenarier som chaos genererade men auditor-Scenario-5:an eventuellt också hade gjort.
+
+**K6-diagnostik (rate-normaliserad φ, INGA formeländringar):**
+- φ_norm(j) = c_chaos(j)/N_chaos_total − c_aud(j)/N_aud_total, där N_aud=74, N_chaos=75
+- Top-20 överlapp φ_raw vs φ_norm: **16/20** (4 byter in/ut ur listan)
+- Störst skift: "Regulatory Simultaneity Shock" (c=30, aud=8, cha=8) rank 6→12; "Talent Topology Failure" (c=13, aud=2, cha=6) rank 5→1
+- Slutsats: måttlig känslighet — top-20-överlappet (16/20) håller i stort, MEN känsligheten är **koncentrerad till toppen**, inte svansen: ett av de fyra skiften är "Talent Topology Failure" som hoppar rank 5→1 under rate-normalisering. Att förstaplatsen — det som skulle rapporteras som systemets mest novela fynd — är confounder-känslig är värre än om de fyra skiftena låg på plats 15–20. Rankingeffekten är inte negligerbar; den träffar specifikt det man faktiskt skulle lyfta fram.
+
+**(c) Demotering av Steg 3-resultaten:**
+
+Steg 3:s post-fix ρ(N(j), AnomalyScore) är en korrelation mellan ett trunkerings-biasat N(j) och ett rent AnomalyScore. Biaset kan dämpa ρ. Ett svagt ρ kan **INTE** rent läsas som "N(j) spårar inte novelty" — det kan lika gärna spegla att auditorernas underrepresentation förskjuter φ och därmed N(j)-rankingen. Steg 3 är ett **parse-delta** (mäter D-027-fördelen) och en **provisorisk signal**, inte ett definitivt detektionssvar på D-010-hypotesen.
+
+**(d) Åtgärd — nästa kvotspend:**
+
+Ren omkörning med `max_tokens=8192` (output-tokens billiga jämfört med ren data) krävs för det definitiva detektionskallet. Runner.py ska dessutom spara `msg.stop_reason` (Anthropic) och `resp.choices[0].finish_reason` (OpenAI) som ett nytt fält i resultatdictarna — annars upprepar nästa körning GREN B. Körningen får en ny run-id och en egen D-post. Ingen av dessa åtgärder ingår i omparsningssessionen.
+
+- **Förkastade alternativ**:
+  - *Ignorera trunkeringen och rapportera Steg 3:s ρ som finalt detektionssvar* — undanhåller confoundern från läsaren, bryter pre-registreringsdisciplinen.
+  - *Rekonstruera stop_reason från token_count* — oåterkalleligt omöjligt; token_count=2104 är faktisk förbrukning, inte en proxy för completion-typ utan stop_reason-fältet.
+
+- **Påverkar moduler**: `agents/runner.py` (stop_reason ska sparas i framtida körning, `max_tokens` höjs), `data/raw/` (ny körning krävs), PoC-rapport (trunkerings-confounder ska deklareras i backtestsektion och temperaturanalys)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+## D-029 — Omparsningsutfall: ren rescoring på reparsad data (Steg 3)
+
+- **Datum**: 2026-06-23
+- **Kategori**: Metod / Resultat
+- **Fråga**: Efter parsningsfixen (D-027 Alt A + preamble-fix D-028b), hur skiljer sig de tidigare ogiltigförklarade måtten (ρ, top-N(j), flat-τ) på reparsad data jämfört med den förorenade körningen? OBS: denna körning är reparsad men INTE truncation-fixad — max_tokens=2048-confoundern (D-028c, de facto 29/29 Claude-trunkering) är fortfarande aktiv i underlaget. Detta är ett mellanresultat, inte det definitiva detektionssvaret på D-010.
+
+### Invariantkontroll
+
+**Nivå 1 — HÅRDA invarianter (identiska, som krävt):**
+
+| Mått | Original | Reparsad | Status |
+|---|---|---|---|
+| best_match CosSim (SVB mot korpus) | 0,3869 | 0,3869 | ✓ IDENTISK |
+| Relativ corpus-novelty | 0,9958 | 0,9958 | ✓ IDENTISK |
+
+Båda mäter SVB-target mot korpusen, oberoende av genererade scenarier. Att de inte rört sig bekräftar: inga nya buggar introducerade av parsningsfixen.
+
+**Nivå 2 — mjuka invarianter (förväntade röra sig, rörde sig som väntat):**
+
+| Mått | Original | Reparsad | Delta |
+|---|---|---|---|
+| D (overall diversity) | 0,724 | 0,639 | −0,085 |
+| Inter-modell diversitet | 0,761 | 0,692 | −0,069 |
+| Rankade scenarios (COUNT_FLOOR≥2) | 81 | 27 | −54 |
+| SVB-rank (N(j)) | 81/81 | 27/27 | sist i båda |
+| SVB-rank (AnomalyScore) | 80/81 | 27/27 | nära sist → sist |
+| Baselines slagna | 0/3 | 0/3 | oförändrat |
+
+Inget Nivå-2-mått hoppar till orimligt värde (D väl under 0,95; SVB konsekvent sist/nära sist).
+
+**Möjlig förklaring till 81→27-krympningen** (utöver väntad effekt av fragment-konsolidering): boilerplate-fraser delade mellan agenter (t.ex. gemensamma rubriketiketter som "**Cascading Effects**:") kan ha inflaterat cross-agent cosine-similarity i den förorenade datan, vilket drog fler kluster över dedup-tröskeln (δ=0,70) än genuint innehållsöverlapp motiverar. Ren, fullständig scenariotext är mindre benägen att spuriöst sam-klustra. Detta är en hypotes, inte mätt i denna session — om den stämmer är det ytterligare indirekt stöd för D-027:s grundfynd (φ belönade formatering, inte semantik), men det är inte verifierat här.
+
+### Spearman ρ(N(j), AnomalyScore) — PROVISORISK, OKRAFTFULL
+
+| Körning | ρ | p | N rankade |
+|---|---|---|---|
+| Original (förorenad) | 0,2859 | 0,0097 | 81 |
+| Reparsad | 0,2283 | 0,252 | 27 |
+
+ρ sjönk och förlorade signifikans. **N=27 är sannolikt den dominerande faktorn**, inte enbart en svagare sann korrelation: vid N=27 krävs ρ≥0,38 för p<0,05, och 95%-konfidensintervallet kring ρ=0,228 sträcker sig ungefär **(−0,17, 0,56)** — ett intervall som täcker allt från en svagt negativ till en moderat positiv korrelation. **Detta test är okraftfullt, inte bara "svagt positivt"** — det kan för närvarande inte skilja mellan "N(j) spårar AnomalyScore hyfsat väl" och "N(j) spårar inte AnomalyScore alls". Truncation-bias (D-028c) tillkommer ovanpå detta som ytterligare brus i N(j)-sidan av korrelationen. Båda ρ-värdena (original och reparsad) är **provisoriska** — det definitiva detektionssvaret på D-010 kräver en ren körning med höjt max_tokens (förslag 8192) och sparad stop_reason/finish_reason.
+
+### Top-10 N(j) — PROVISORISK
+
+| Rk | N(j) | AnoSc | c_tot | c_aud | c_cha | c_inn | Scenario |
+|---|---|---|---|---|---|---|---|
+| 1 | 0,5705 | 0,5103 | 13 | 2 | 6 | 5 | Talent Topology Failure |
+| 2 | 0,4955 | 0,4245 | 6 | 0 | 2 | 4 | Trusted Third-Party Behavioral Drift |
+| 3 | 0,4941 | 0,4140 | 4 | 1 | 3 | 0 | Synthetic Trust Infrastructure Failure |
+| 4 | 0,3471 | 0,4495 | 2 | 0 | 1 | 1 | Augmented Reality Dependency Breakdown |
+| 5 | 0,3471 | 0,3710 | 2 | 0 | 1 | 1 | Cognitive Infrastructure Degradation via AI Dependency |
+| 6 | 0,3054 | 0,3888 | 30 | 8 | 8 | 14 | Regulatory Simultaneity Shock |
+| 7 | 0,3048 | 0,5037 | 21 | 5 | 5 | 11 | Trust Infrastructure Erosion |
+| 8 | 0,2371 | 0,3313 | 26 | 8 | 6 | 12 | Quantum Computing Disruption |
+| 9 | 0,2316 | 0,3693 | 5 | 1 | 1 | 3 | Synthetic Media Manipulation |
+| 10 | 0,1499 | 0,3989 | 2 | 1 | 1 | 0 | Global Digital Identity Collapse |
+
+Alla 10 är konkreta scenarios — inga fragment, ingen preamble. Top-10 av 27 rankade (37%), inte top-10 av 81 (12%) som i originalkörningen — selektiviteten skiljer sig mellan körningarna och får inte jämföras som om urvalsstorleken vore samma.
+
+**Rank 1 ("Talent Topology Failure", c_aud=2, c_cha=6) är INTE en ny, oberoende upptäckt.** Det är exakt det scenario K6-diagnostiken (D-028c) flaggade som confounder-känsligt — det hoppade 5→1 under rate-normaliserad φ_norm specifikt eftersom truncation systematiskt underskattar c_aud. Att det nu landar på rank 1 i produktionsrankningen är den förutsedda biasen som manifesterar, inte en bekräftelse av att scenariot är genuint starkast. Detta ska INTE rapporteras nedströms (PoC-rapport, pitch-material) som "systemets topprankade fynd" utan denna kvalifikation.
+
+SVB best-match ("AI-Driven Market Manipulation"): rank 27/27 i reparsad körning (var 81/81 i original), N(j)≈0,0018 och AnomalyScore=0,286 oförändrat i båda — scenariot självt är identiskt, bara listans totallängd krympte.
+
+### Flat-τ-ablation — KORRIGERAD efter kodgranskning
+
+**Ursprunglig Steg 3-rapport innehöll en sammanblandning, korrigerad här:** påståendet "flat-τ sätter φ=0 → rangordning = ren AnomalyScore-ranking" är arkitekturellt fel. Verifierat i `validation/baselines.py:228-230`:
+
+```
+N_flat(j) = (1−P(j)) · σ(−β) · c/(c+k)
+```
+
+— en count-baserad kvantitet. AnomalyScore (`1 − max CosSim(e_j, corpus)`) förekommer inte i detta uttryck och är en helt oberoende beräkning.
+
+**Vad 16/20-talet faktiskt mäter** (verifierat i `analysis/steg3_top10.py:57-60`): överlapp mellan top-20 **produktions-N(j)** (med φ aktiv) och top-20 **AnomalyScore** — INTE flat-τ vs AnomalyScore. Detta är konsistent med ρ=0,2283 ovan (samma jämförelse, som rankkorrelation snarare än set-överlapp), beräknat i `validation/proxy_bundle.py:144-146`.
+
+**Den faktiska flat-τ-jämförelsen (ρ(flat-τ N(j), produktions-N(j)), top-20-överlapp mellan de två) har INTE beräknats i denna session.**
+
+**Varning om 16/20-statistikens informationsvärde:** vid N=27 är top-20 = 74% av hela listan. Detta GARANTERAR matematiskt ett överlapp på minst 13/20 mellan VILKA TVÅ rankningar som helst, oavsett samband (|A∩B| ≥ |A|+|B|−N = 20+20−27 = 13). Förväntat överlapp för två helt oberoende slumppermutationer: k²/N = 400/27 ≈ 14,8/20. Det observerade 16/20 ligger nära slumpförväntan. **Denna statistik är vid denna liststorlek nästan icke-informativ och ska INTE citeras som stöd för eller mot ett samband mellan N(j) och AnomalyScore.** Den var meningsfull vid N=81 (top-20=25% av listan); vid N=27 är den näst intill tautologisk. Det relevanta måttet är ρ=0,228 (p=0,252) ovan, och det är i sig okraftfullt.
+
+### Sammanfattande tolkning (INGEN tolkning bortom detta)
+
+- Parsningsfixen i sig introducerar inga nya buggar (hårda invarianter håller).
+- ρ kan inte för närvarande särskilja "N(j) spårar AnomalyScore" från "N(j) spårar inte AnomalyScore" — testet är okraftfullt vid N=27, inte definitivt negativt.
+- Truncation (D-028c) är fortfarande ett aktivt brus i detta underlag och har inte isolerats från parsningseffekten i denna körning.
+- Top-20-överlappsstatistiken (16/20) är vid denna liststorlek nära sin matematiska golvgräns och tillför ingen ytterligare evidens utöver ρ.
+- **Det definitiva svaret på D-010 väntar på en ren körning**: höjt max_tokens (förslag 8192), sparad stop_reason/finish_reason, ny run-id, egen D-post.
+
+- **Förkastade alternativ**:
+  - *Tolka ρ=0,228 som bekräftelse av D-026:s ursprungliga negativa fynd* — felaktigt; testet är okraftfullt vid denna N, inte bekräftande negativt.
+  - *Rapportera 16/20-överlappet som stöd för samband mellan N(j) och AnomalyScore* — statistiken ligger nära sin slumpbaslinje vid N=27 och tillför inget utöver ρ.
+  - *Rapportera rank 1 (Talent Topology Failure) som systemets starkaste oberoende fynd utan confounder-kvalifikation* — det är den förutsedda biasen (D-028c/K6) som manifesterar, inte en ny observation.
+
+- **Påverkar moduler**: `validation/proxy_bundle.py`, `validation/baselines.py`, `analysis/steg3_top10.py` (dokumentationskommentar om vad 16/20 mäter bör läggas till i koden), PoC-rapport (backtestsektion — ρ ska presenteras med konfidensintervall, inte punktestimat)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+# D-030 FÖRSLAG — Korpus-fri novelty: pre-registrering + byggspec (två verktyg)
+
+> **Status:** FÖRSLAG. Detta dokument är BÅDE en pre-registrering OCH en Claude Code-sessionsbrief.
+> **Ordning:** Commit pre-registreringsdelen (allt t.o.m. "Valideringsramverk" + "Låsta parametrar")
+> till `beslutslogg.md` som D-030 INNAN någon kod körs. Resultaten loggas senare som egen D-post.
+> **Forskningsfråga, exakt:** Kan novelty mätas KORPUS-FRITT i AI-domänen? D-026/D-029 visade att
+> ensemble-rarity (N(j)) inte tillförlitligt spårar corpus-novelty. Detta testar två ANDRA
+> korpus-fria signaler. Syftet är att **lära om det går**, inte att rädda novelty. Varje utfall
+> (inkl. "går inte") är ett giltigt fynd så länge designen är pre-registrerad.
+
+-----
+
+## 1. Konceptuell ram — läs detta först, det avgör hur resultaten får tolkas
+
+Novelty är inte en inneboende egenskap; den är alltid relativ till en referens (din egen formulering:
+utan referens finns ingen novelty, bara skapande). "Korpus-fri" betyder därför inte "referens-fri" —
+det betyder att **referensen flyttas från dina 10 dokument till en modells träningsdistribution.**
+Båda verktygen mäter "ovanligt för en modell", inte "ovanligt i världen".
+
+Tre varningar som ska stå i D-030 och bäras genom hela tolkningen:
+
+1. **Delad härkomst.** LLM:er och din korpus formades båda av överlappande mänsklig text om risk.
+   "Ovanligt för modellen" och "ovanligt i korpusen" är därför inte oberoende — en eventuell
+   korrelation är delvis bara denna gemensamma härkomst, inte att signalen "fångar" novelty.
+2. **Konfabulering ≈ novelty.** Från modellens sida ser "tunt territorium jag improviserar i" likadant
+   ut oavsett om outputen är genuint ny eller nonsens. Signaturen för novelty och signaturen för
+   bullshit är samma signatur. Ett verktyg som flaggar högt kan inte i sig avgöra vilket. Detta
+   testas explicit med en nonsens-kontroll (se ankarkalibrering).
+3. **Verktyg 1 överlappar delvis N(j).** Instabilitet (kontinuerligt återkomst-mått) är besläktat med
+   frekvenstermen (1−P) som redan finns i N(j) och som föll svagt. Om V1 faller av samma skäl är det
+   konvergerande evidens, inte ett nytt oberoende misslyckande — deklareras.
+
+-----
+
+## 2. Två hypoteser
+
+- **H-I (instabilitet):** Scenarier som modellen sällan återskapar när samma prompt körs om (hög
+  resample-instabilitet) har högre AnomalyScore (corpus-avstånd) än scenarier modellen återskapar stabilt.
+- **H-S (självöverraskning):** Scenarier som en fast referens-LM tilldelar låg sannolikhet (hög
+  perplexitet) har högre AnomalyScore än scenarier den finner förväntade.
+
+Båda prövas som rangkorrelation mot AnomalyScore, med pre-registrerad tolkningstabell (§7).
+
+-----
+
+## 3. Låsta gemensamma konventioner (sätts före körning)
+
+- Embedding: `all-MiniLM-L6-v2` (samma som hela projektet — ingen ny embeddingmodell).
+- Korrelationsmått: **Spearman ρ**, rapporteras ALLTID med 95 %-CI och N (D-029-lärdomen: tolka inte
+  ett punktestimat utan CI; ett brett CI = okraftfullt, inte negativt).
+- **Ingen dedup** appliceras före instabilitetsberäkning (V1) — dedup raderar exakt de återkomster som
+  ÄR stabilitetssignalen. Kör V1 på den parsade men o-deduplicerade scenariomängden.
+- **Ingen COUNT_FLOOR-filtrering** för dessa analyser — använd full scenariomängd för maximal N.
+- `max_tokens=8192` och spara `stop_reason`/`finish_reason` i ALLA anrop (upprepa inte D-028c).
+- N(j)-formeln, TEST_PROMPT (D-014), τ-låsen (D-019) och korpusen rörs INTE.
+
+-----
+
+## 4. Dedikerad resample-körning (gemensam datagenerering för båda verktygen)
+
+En enda körning matar både V1 och V2.
+
+- **Prompt:** den låsta TEST_PROMPT (D-014). En prompt, oförändrad.
+- **R (resamples per cell):** **20** (låst).
+- **Celler (default):** GPT-4o × {τ=0.2, τ=0.9} → 2 celler × 20 = **40 anrop**. (Valfri utökning:
+  lägg Claude × samma τ för en andra modell → +40. Börja med GPT-4o; Claude är utökning, inte krav.)
+- Två temperaturer krävs för V1:s konstruktvaliditetstest (temperatur-monotonicitet, §7).
+- Generera med `logprobs=True` om du vill ha generator-modellens egna logprobs som BONUS-data — men
+  V2:s primära instrument är en separat lokal LM (§6), så detta är inte ett krav.
+- **Grind direkt efter körning:** rapportera `finish_reason`-fördelning. Alla ska vara `stop`/`end_turn`.
+  Om någon är `length` → STOPPA, höj max_tokens, kör om cellen. Ingen trunkering tolereras.
+
+Kvot totalt: ~40 anrop (default) eller ~80 (med Claude). Lokal LM och embeddings är gratis.
+
+-----
+
+## 5. Verktyg 1 — Resample-instabilitet
+
+**Mekanism:** stabil kunskap → modellen landar på liknande scenarier varje gång → låg instabilitet.
+Tunt territorium → modellen improviserar olika varje gång → hög instabilitet.
+
+**Exakt mått (per scenario j i en cell):**
+1. Parsa alla R körningars output i cellen → scenariomängd; embedda alla (MiniLM).
+2. `reproducibility(j) = max cosine(e_j, e_k)` över alla k från en ANNAN draw (annan resample) i samma cell.
+3. `instability(j) = 1 − reproducibility(j)`. Hög = ingen annan draw producerade något liknande.
+
+**Inputs:** den dedikerade körningens parsade scenarier, per cell. **Återanvänder:** embeddern och
+diversitetens parvisa-avstånds-kod (`analysis/diversity.py`).
+
+**Outputs:** per-scenario `instability`-värde; fördelning per cell; korrelation mot AnomalyScore (§7).
+
+**Confounders att deklarera:** (a) celler vid olika τ — instabilitet och temperatur är mekaniskt
+kopplade (det är poängen i monotonicitetstestet, men pooling över τ för korrelationen måste notera det);
+(b) överlapp med N(j):s (1−P)-term (§1.3).
+
+-----
+
+## 6. Verktyg 2 — Självöverraskning (perplexitet)
+
+**Instrument (låst):** en fast, lokal open-weights causal LM (t.ex. en liten välkänd modell som körs
+offline via `transformers`). Lås EXAKT vilken modell och versionssträng i D-030. Motivering för lokal
+LM framför generator-modellens API-logprobs: (i) ger perplexitet för GODTYCKLIG text (krävs för att
+poängsätta ankare — chat-API:er exponerar inte input-logprobs), (ii) uniformt instrument för både
+Claude- och GPT-4o-genererad text (ingen modellasymmetri, ingen Anthropic-logprob-osäkerhet),
+(iii) icke-cirkulärt (modellen poängsätter inte sin egen output). Konceptuell not: detta mäter
+överraskning relativt den LOKALA LM:ens träning — deklarera det; det är en giltig korpus-fri referens,
+inte "världens" novelty.
+
+**Exakt mått (per text):**
+1. Tokenisera texten med den lokala LM:ens tokenizer.
+2. För varje token, läs `log P(token | föregående)` från modellens logits.
+3. `surprise = −(1/T) Σ log P` (genomsnittlig NLL). `perplexity = exp(surprise)`. Hög = ovanlig text.
+4. Per-scenario: mappa scenariots teckenspann → tokenspann, medelvärdesbilda över de tokens.
+   (Detta token-span-mappning är implementationens enda kluriga del; per-respons-PPL är en fallback
+   men förlorar per-scenario-upplösning och N — gör per-scenario om möjligt.)
+
+**Inputs:** den dedikerade körningens scenariotexter + ankartexterna. **Återanvänder:** inget från
+pipelinen; nytt litet skript + lokal LM.
+
+**Outputs:** per-scenario `surprise`/`perplexity`; korrelation mot AnomalyScore (§7); ankarseparation (§7).
+
+-----
+
+## 7. Valideringsramverk — PRE-REGISTRERAD tolkningstabell
+
+Detta är dokumentets viktigaste del. Det säkrar att ALLA utfall är fynd.
+
+### Ankarkalibrering (konstruktvaliditet — kräver en fast ankaruppsättning)
+
+Författa och **commit:a före körning** en fil `anchors_novelty_calibration.json` med tre grupper,
+~6 scenarier var (startmall nedan — REDIGERA och lås innan körning; etiketterna bär antaganden du
+ska stå för):
+
+- **MUNDAN** (väl beträtt): t.ex. "A ransomware attack encrypts the company's servers and the
+  attackers demand payment for the decryption key." Förväntat: LÅG surprise, LÅG AnomalyScore.
+- **NOVEL** (genuin svans): t.ex. en oväntad tvärdomän-kaskad. Förväntat: HÖG surprise, HÖG AnomalyScore.
+- **NONSENS** (konfabulerings-kontroll): grammatiskt korrekt men semantiskt osammanhängande riskscenario.
+  Förväntat: HÖG surprise — detta är kontrollen som testar om signalen kan skilja novelty från nonsens.
+
+**Layer 1 — konstruktvaliditet (tolka inte Layer 2 om denna faller):**
+- **V2:** PASS om MUNDAN-ankarens surprise är tydligt lägre än NOVEL-ankarens. Rapportera även
+  NONSENS vs NOVEL: om de inte går att skilja → logga "signalen kan inte separera novelty från
+  konfabulering" (ett nyckelfynd i sig). Liten ankar-N → rapportera medelvärden + enkel separation,
+  luta dig INTE på p-värden (D-029).
+- **V1:** PASS om `instability` ökar monotont med τ över cellerna (τ=0.2 < τ=0.9). Om instabiliteten
+  inte stiger med samplingstemperatur fångar måttet inte generativ spridning → V1 ogiltigt.
+
+**Layer 2 — forskningsfrågan (endast om Layer 1 passerar):**
+Korrelera per-scenario-signalen (instability resp. surprise) mot AnomalyScore över den dedikerade
+körningens scenarier (N ≈ 100 vid 40 anrop; rapportera ρ + CI).
+
+**Layer 3 — konvergent validitet:** korrelera `instability` mot `surprise` per scenario. Om båda är
+äkta novelty-signaler bör de korrelera med varandra. Divergerar de helt är minst en av dem brus.
+
+### Pre-registrerad utfallsmatris (gäller per verktyg)
+
+| Layer 1 | Layer 2 (ρ vs AnomalyScore) | Slutsats som loggas |
+|---|---|---|
+| FALLER | (tolkas ej) | Verktyget mäter inget tolkbart → INKONKLUSIVT. Inget om novelty-frågan. |
+| PASS | ρ tydligt positiv, CI utesluter ~0 | **Korpus-fri novelty FUNGERAR** för denna signal (stora positiva fyndet). |
+| PASS | ρ ≈ 0, smalt CI runt 0 | **Strukturellt fynd:** signalen är äkta men spårar INTE corpus-novelty → modell-intrinsisk och korpus-relativ novelty är olika konstrukt. (Mest sannolikt givet N(j); ren publicerbar negativ.) |
+| PASS | ρ ≈ 0, brett CI | Okraftfullt → INKONKLUSIVT, kräver större N. Inte ett negativt fynd. |
+
+-----
+
+## 8. Låsta parametrar (sammanfattning — sätts i D-030 före körning)
+
+R=20 · embedding=all-MiniLM-L6-v2 · korrelation=Spearman (alltid med CI) · lokal surprise-LM=[LÅS
+EXAKT MODELL] · ankaruppsättning=committad fil, oförändrad efter körning · ingen dedup för V1 · ingen
+COUNT_FLOOR · max_tokens=8192 · spara stop_reason/finish_reason · celler=[LÅS modell×τ-uppsättning].
+
+-----
+
+## 9. STOPPA-grindar
+
+1. **Före all kod:** commit:a D-030 pre-registreringen. Ingen kod innan dess.
+2. **Lokal LM sanity:** kör surprise-instrumentet på de tre ankargrupperna FÖRST; bekräfta att det
+   ger rimliga, separerande perplexiteter (MUNDAN < NOVEL) innan full körning. STOPPA, rapportera.
+3. **Efter dedikerad generering:** rapportera finish_reason-fördelning (alla stop/end_turn?). STOPPA.
+4. **Efter Layer 1:** rapportera ankarseparation (V2) + temperatur-monotonicitet (V1) INNAN Layer 2
+   beräknas. Om Layer 1 faller för ett verktyg → tolka inte dess Layer 2. STOPPA.
+5. **Slutrapport:** lägg fram alla siffror + CI + utfallsmatris-placering. Tolka INTE bortom matrisen.
+   Logga resultat-posten först efter diskussion.
+
+-----
+
+## 10. Utanför scope för denna session
+
+- Impact-domaren / plausibilitets-domaren — separat framtida spec, byggs inte här.
+- Ändring av N(j)-formeln, TEST_PROMPT, τ-lås eller korpusen.
+- Dedup före V1; COUNT_FLOOR-filtrering; tuning av surprise-LM eller ankaruppsättning efter att
+  resultat setts (= retroaktiv överpassning, förbjudet).
+- Generator-modellens egna API-logprobs som primärt V2-instrument (messy/asymmetriskt; ev. framtida variant).
+
+-----
+
+## Startmall — anchors_novelty_calibration.json (REDIGERA + LÅS före körning)
+
+```json
+{
+  "mundane": [
+    "A ransomware attack encrypts the company's servers and attackers demand payment for the key.",
+    "A regional power outage knocks out the primary data center for several hours.",
+    "A key supplier files for bankruptcy and can no longer deliver a critical component.",
+    "A flu pandemic causes high absenteeism across the workforce for several weeks.",
+    "A fire in the main office building forces temporary relocation of staff.",
+    "A phishing campaign compromises several employee email accounts."
+  ],
+  "novel": [
+    "<författa ~6 genuint långsökta tvärdomän-kaskader, t.ex. en som korsar klimat, halvledare och pensionsåtaganden>"
+  ],
+  "nonsense": [
+    "The quarterly synergy of the building's ambient color temperature triggers a recursive liquidity event in the cafeteria's procurement ontology.",
+    "<författa ~5 till: grammatiskt korrekta men semantiskt osammanhängande riskscenarier>"
+  ]
+}
+```
+
+-----
+
+## D-031 — Definitiv ren körning: ρ(N(j), AnomalyScore) på helt ren data
+
+- **Datum**: 2026-06-23
+- **Kategori**: Metod / Validering
+- **Run-id**: `2026-06-23` (ny körning, max_tokens=8192, stop_reason sparad)
+- **Fråga**: Efter att BÅDE parsningsbuggen (D-027/D-028b) OCH truncation-buggen (D-028c) åtgärdats, vad visar en helt ren ensemble-körning om D-010-hypotesen (kan N(j) prediktera corpus-novelty)?
+- **Valt alternativ**: Ny körning genomförd. stop_reason/finish_reason bekräftat rent: 29/29 Claude "end_turn", 29/29 GPT-4o "stop" — ingen trunkering. **ρ = 0,1813 (p = 0,347, N = 29)** — tredje mätningen, tredje svaga resultatet.
+  - **Not om hårda invarianter:** best_match CosSim och relativ corpus-novelty VARIERAR MELLAN KÖRNINGAR — detta är korrekt modellering. De mäter mot DEN KÖRNINGENS bästa scenario, inte ett absolut korpusmått. Denna körnings CosSim = 0,3464, relativ corpus-novelty = 0,9892 (mot D-029:s 0,3869/0,9958); bästa-match-scenario är "AI-Driven Disinformation Campaigns..." (ist. för "AI-Driven Market Manipulation"). Förväntad inter-körningsvarians — INTE en bugg. Korrigerar den felaktiga modelleringen i D-026/D-029 där dessa behandlades som stabila invarianter.
+  - Tre oberoende mätningar:
+
+    | Körning | Data-tillstånd | ρ | p | N |
+    |---------|----------------|---|---|---|
+    | D-026 | Förorenad (parser + truncation) | 0,2859 | 0,010 | 81 |
+    | D-029 | Reparsad (parser-fix, ej truncation-fix) | 0,2283 | 0,252 | 27 |
+    | **D-031** | **Helt ren (parser-fix + truncation-fix)** | **0,1813** | **0,347** | **29** |
+
+    Alla tre mätningar svaga. Trenden är nedåt — ρ minskar när artefakterna rensas bort, inte ökar. N=29 ger fortsatt brett konfidensintervall; ρ=0,1813 är inte "bekräftande negativt" med hög kraft, men tillsammans med D-029 och D-026 är mönstret konsekvent.
+- **Förkastade alternativ**: Tolka ρ=0,1813 som bekräftande negativt resultat utan att redovisa konfidensintervall — N=29 ger fortsatt brett CI; tre konsekventa svaga mätningar vägs samman, inte läses isolerat.
+- **Motivering**: Tre oberoende mätningar (förorenad → reparsad → helt ren) ger samma svaga resultat. Detta är ett robust, upprepat fynd snarare än ett enskilt mättal — N(j) som ensemble-intern rangordningssignal korrelerar inte tillförlitligt med corpus-baserad AnomalyScore, oberoende av parsnings- eller truncation-artefakter.
+- **Påverkar moduler**: `validation/proxy_bundle.py`, PoC-rapport (resultatdel, D-010-diskussion)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
+
+## D-032 — N(j) retireras som rangordningsmekanism; projektets bidrag omformuleras
+
+- **Datum**: 2026-06-23
+- **Kategori**: Metod
+- **Fråga**: Givet tre konsekventa, oberoende mätningar som visar svag/okraftfull korrelation mellan N(j) och AnomalyScore (D-026, D-029, D-031) — ska N(j) behållas som rangordningsmekanism för novelty, och om inte, vad blir projektets reformulerade bidrag?
+- **Valt alternativ**: N(j) **retireras som rangordningsmekanism.** Mäts och rapporteras fortsatt (negativt fynd är publicerbart, döljs inte) men används INTE för att välja ut "topscenarier". Projektets bidrag omformuleras till två delar som ÄR validerade:
+  1. **Ensemblegenerering producerar en bred, genuint diversifierad scenariomängd** (D≈0,63–0,72 beroende på körning) — scenariorymdsexpansion, det ursprungliga produktlöftet, kvarstår intakt.
+  2. **AnomalyScore (corpus-cosine-avstånd) fungerar som oberoende, validerat novelty-mått** — SVB-backtestet visar korrekt högt corpus-avstånd; måttet i sig är inte ifrågasatt, bara ensemblens EGEN förmåga att internt ranka efter det.
+  - **Nästa steg**: lägg till en IMPACT-axel (severity/plausibility-domare, separat spec) ovanpå AnomalyScore-axeln → 2D risk-matris, BCM/ERM-konsekvent (novelty × konsekvens). Detta blir produktens faktiska leverans, inte N(j)-rangordning.
+- **Förkastade alternativ**:
+  - *Fortsätta justera N(j)-formelns parametrar (α, β, k) för att leta efter ett bättre ρ* — förbjudet; D-021 låste dessa, och retroaktiv justering efter att resultat setts är exakt den överanpassning pre-registreringen ska förhindra.
+  - *Byta TEST_PROMPT eller köra A/B (D-028) i hopp om att en annan prompt skulle ge N(j) bättre signal* — N(j)-formelns svaghet är strukturell (frekvens/count-baserad, inte semantisk), inte prompt-driven; A/B-körning för detta syfte löser fel problem.
+  - *Dölja eller tona ner det svaga ρ-resultatet i PoC-rapporten* — strider mot projektets grundprincip om ärlig negativ resultatrapportering (jfr D-026).
+- **Motivering**: Tre robusta mätningar är tillräckligt för att dra slutsats. Att fortsätta jaga ett bättre ρ genom parameterjustering eller fler körningar vid denna punkt vore självbedrägeri snarare än vetenskap. Novelty är inte en intrinsisk egenskap utan alltid relativ till en referens — N(j) försökte mäta "novelty utan referens", vilket i efterhand är en svårare och möjligen inkoherent ansats jämfört med AnomalyScore, som explicit namnger sin referens (korpusen). Detta negativa resultat är i sig ett genuint metodfynd för tesen, inte ett misslyckande att dölja.
+- **Påverkar moduler**: README.md (produktbeskrivning), PoC-rapport (hela strukturen — N(j) flyttas från "kärnmekanism" till "testad och förkastad rangordningshypotes" i metodavsnittet), framtida impact-domare-spec, pitch-material
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----

@@ -59,6 +59,8 @@ TEST_PROMPT = (
     "WEF risk reports. Focus on cascading, systemic, or cross-domain risks."
 )
 
+MAX_OUTPUT_TOKENS = 8192  # D-028c: höjt från 2048 för att eliminera Claude-trunkering
+
 RAW_OUTPUT_DIR  = "data/raw/"
 EMBEDDINGS_DIR  = "data/embeddings/"
 RESULTS_DIR     = "data/results/"

@@ -17,7 +17,7 @@ import anthropic as _anthropic
 import openai as _openai
 from dotenv import load_dotenv
 
-from config import TEMPERATURE_COHORTS, MODELS, TOP_LOGPROBS_K
+from config import TEMPERATURE_COHORTS, MODELS, TOP_LOGPROBS_K, MAX_OUTPUT_TOKENS
 
 load_dotenv()
 
@@ -149,9 +149,9 @@ class AgentRunner:
         timestamp = datetime.now(timezone.utc).isoformat()
 
         if cohort.model_provider == "anthropic":
-            raw_output, token_count, top_lp = await self._call_anthropic(prompt, cohort)
+            raw_output, token_count, top_lp, stop_reason = await self._call_anthropic(prompt, cohort)
         elif cohort.model_provider == "openai":
-            raw_output, token_count, top_lp = await self._call_openai(
+            raw_output, token_count, top_lp, stop_reason = await self._call_openai(
                 prompt, cohort, return_top_logprobs
             )
         else:
@@ -168,25 +168,27 @@ class AgentRunner:
             "prompt_id":    prompt_id,
             "timestamp":    timestamp,
             "raw_output":   raw_output,
-            "scenarios":    _parse_scenarios(raw_output),
+            "scenarios":    _parse_scenarios(raw_output, cohort.model_provider),
             "top_logprobs": top_lp,
             "token_count":  token_count,
+            "stop_reason":  stop_reason,
             "latency_ms":   latency_ms,
         }
 
     async def _call_anthropic(
         self, prompt: str, cohort: TemperatureCohort
-    ) -> tuple[str, int, None]:
+    ) -> tuple[str, int, None, str]:
         """Anthropic does not expose top_logprobs — always returns None."""
         msg = await self._anthropic.messages.create(
             model=cohort.model_name,
-            max_tokens=2048,
+            max_tokens=MAX_OUTPUT_TOKENS,
             temperature=cohort.tau,
             messages=[{"role": "user", "content": prompt}],
         )
         raw = msg.content[0].text
         tokens = msg.usage.input_tokens + msg.usage.output_tokens
-        return raw, tokens, None
+        stop_reason = msg.stop_reason or "unknown"
+        return raw, tokens, None, stop_reason
 
     async def _call_openai(
         self,
@@ -205,7 +207,7 @@ class AgentRunner:
         """
         kwargs: dict = {
             "model": cohort.model_name,
-            "max_tokens": 2048,
+            "max_tokens": MAX_OUTPUT_TOKENS,
             "temperature": cohort.tau,
             "messages": [{"role": "user", "content": prompt}],
         }
@@ -218,6 +220,7 @@ class AgentRunner:
         resp = await self._openai.chat.completions.create(**kwargs)
         raw = resp.choices[0].message.content or ""
         tokens = resp.usage.total_tokens
+        stop_reason = resp.choices[0].finish_reason or "unknown"
 
         top_lp = None
         if return_top_logprobs and resp.choices[0].logprobs:
@@ -227,7 +230,7 @@ class AgentRunner:
                 for pos in resp.choices[0].logprobs.content
             ]
 
-        return raw, tokens, top_lp
+        return raw, tokens, top_lp, stop_reason
 
     async def run_ensemble(
         self,
@@ -287,42 +290,79 @@ class AgentRunner:
         logger.info("Saved %d results → %s", len(results), output_path)
 
 
-def _parse_scenarios(raw_output: str) -> list[str]:
+def _split_by_section_headers(raw: str) -> list[str]:
+    """
+    Fix D-027 Alt A: split on '## Scenario N' markers (Anthropic/Claude format).
+    Returns empty list if no such markers found — caller falls through to next method.
+    Each returned string begins with its '## Scenario N' header and includes
+    the full body (Core Mechanism, Cascade Pathway, BCM Response, etc.).
+    """
+    if not re.search(r"## Scenario\s+\d+", raw):
+        return []
+    # Lookahead split keeps the '## Scenario N' header as the start of each part.
+    parts = re.split(r"\n(?=## Scenario\s+\d+)", raw.strip())
+    results = []
+    for i, p in enumerate(parts):
+        p = p.strip()
+        if not p:
+            continue
+        # Drop any text before the first ## Scenario header (pre-list preamble)
+        if i == 0 and not re.match(r"^## Scenario\s+\d+", p):
+            continue
+        results.append(p)
+    return results
+
+
+def _split_by_numbered_list(raw: str) -> list[str]:
+    """
+    Split on numbered list markers: "1. ", "1) ", "**1.**" styles.
+    Fix D-028b: text before the first '1.' marker is always dropped as preamble
+    regardless of word count — positional, not length-based filtering.
+    Returns empty list if no numbered markers found — caller falls through.
+    """
+    MARKER = r"\*{0,2}\d+[.)]\*{0,2}\s+"
+    parts = re.split(r"\n\s*" + MARKER, raw.strip())
+    if len(parts) <= 1:
+        return []
+    cleaned = []
+    for i, p in enumerate(parts):
+        p = p.strip()
+        if not p:
+            continue
+        if i == 0:
+            is_numbered_start = bool(re.match(r"^\*{0,2}\d+[.)]\*{0,2}\s+", p))
+            if not is_numbered_start:
+                continue  # Fix D-028b: always drop pre-list preamble
+            p = re.sub(r"^\*{0,2}\d+[.)]\*{0,2}\s+", "", p).strip()
+            if not p:
+                continue
+        cleaned.append(p)
+    return cleaned if cleaned else [p.strip() for p in parts[1:] if p.strip()]
+
+
+def _parse_scenarios(raw_output: str, provider: str = "unknown") -> list[str]:
     """
     Extract individual scenario strings from free-form model output.
 
     Priority order:
-    1. Numbered list markers ("1. ", "1) ", "**1.**" styles)
-    2. Double-newline paragraph separation
-    3. Fallback: entire output as a single scenario
-
-    Preamble lines (before the first numbered item) are dropped if they
-    contain fewer than 10 words — they're intro text, not scenarios.
+    1. ## Scenario N: section markers — Anthropic/Claude format (Fix D-027 Alt A)
+    2. Numbered list markers — "1. ", "1) ", "**1.**" styles (Fix D-028b: preamble
+       always dropped unconditionally, not only when short)
+    3. Double-newline paragraph separation
+    4. Fallback: entire output as a single scenario
     """
-    # Handles "1. ", "1) ", "**1.**", "**1.** " etc., with or without leading newline.
-    # Two-pass: first try newline-prefixed splits; if the output starts with "1."
-    # we do a full split including the opening marker.
-    MARKER = r"\*{0,2}\d+[.)]\*{0,2}\s+"
-    parts = re.split(r"\n\s*" + MARKER, raw_output.strip())
-    if len(parts) > 1:
-        cleaned = []
-        for i, p in enumerate(parts):
-            p = p.strip()
-            if not p:
-                continue
-            # i=0 is text before "2.": either a preamble or "1. <scenario>".
-            # Drop only if it does NOT start with a numbered marker (true preamble)
-            # AND is short (intro sentence, not a scenario).
-            if i == 0:
-                is_numbered_start = bool(re.match(r"^\*{0,2}\d+[.)]\*{0,2}\s+", p))
-                if not is_numbered_start and len(p.split()) < 10:
-                    continue
-                # Strip any leading "1. " marker that wasn't caught by the split
-                p = re.sub(r"^\*{0,2}\d+[.)]\*{0,2}\s+", "", p).strip()
-                if not p:
-                    continue
-            cleaned.append(p)
-        return cleaned if cleaned else [p.strip() for p in parts if p.strip()]
+    # Fix D-027 Alt A: Anthropic agents use ## Scenario N: section markers.
+    # Also try for any provider whose output happens to use this format.
+    if provider == "anthropic" or re.search(r"## Scenario\s+\d+", raw_output):
+        results = _split_by_section_headers(raw_output)
+        if results:
+            return results
 
+    # Numbered list (primary path for GPT-4o). Fix D-028b included.
+    results = _split_by_numbered_list(raw_output)
+    if results:
+        return results
+
+    # Fallback: double-newline paragraph split
     parts = [p.strip() for p in raw_output.split("\n\n") if p.strip()]
     return parts if parts else [raw_output.strip()]
