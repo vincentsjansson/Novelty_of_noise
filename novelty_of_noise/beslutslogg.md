@@ -1061,3 +1061,36 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 - **Påverkar moduler**: `analysis/novelty_tools_analysis.py`, PoC-rapport (nytt avsnitt: D-030-resultat, metodfynd om korpusfri novelty), eventuellt framtida H-I-integration i pipeline
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
+
+## D-034 — Pre-registrering: H-I robusthetsutökning (fler τ-punkter, högre R)
+
+- **Datum**: 2026-06-27
+- **Kategori**: Metod
+- **Fråga**: D-033 visade H-I som svagt-positivt (ρ=+0.25 poolat, ρ=+0.34 inom τ=0.9) men på endast två τ-punkter (0.2, 0.9) med N≈50/cell. Håller signalen som en faktisk monoton trend över FLER τ-punkter, och blir den mer precis vid högre R, eller var 0.34 en artefakt av få datapunkter?
+- **Design** (LÅST före körning):
+  - Nya τ-punkter: 0.5 och 0.7, utöver befintliga 0.2 och 0.9 → fyra celler totalt: τ ∈ {0.2, 0.5, 0.7, 0.9}.
+  - R (resamples per cell): höjs från 20 till **35** för ALLA fyra celler (inkl. omkörning av 0.2 och 0.9 vid R=35, inte återanvändning av D-030:s R=20-data — annars blandas stickprovsstorlekar inom samma analys och gör jämförelsen mellan celler ojämn).
+  - Modell: GPT-4o, samma som D-030 (cross-model-replikation till Claude är EXPLICIT UTANFÖR SCOPE för denna utökning — egen framtida D-post om det görs).
+  - Prompt: samma låsta TEST_PROMPT (D-014), oförändrad.
+  - Total kvot: 4 celler × 35 = **140 API-anrop**.
+- **Pre-registrerad analys**:
+  1. Monotonicitet: är mean_instability(τ) en STIGANDE funktion av τ över alla fyra punkter (0.2 < 0.5 < 0.7 < 0.9), inte bara de två ändpunkterna?
+  2. Layer 2 vid varje enskild τ-punkt separat: ρ(instability, AnomalyScore) + 95%-CI vid VAR av de fyra cellerna (inte bara poolat).
+  3. Poolat Layer 2 över alla fyra celler: ρ + 95%-CI, N≈140.
+  4. Jämförelse mot D-030: har CI:t vid τ=0.9 (nu N≈35 istället för ≈25–30) blivit smalare? Ligger det nya punktestimatet inom D-030:s gamla CI?
+- **Pre-registrerad tolkningstabell**:
+
+  | Utfall | Tolkning |
+  |---|---|
+  | Monoton ÖKANDE trend över alla 4 punkter, ρ konsekvent positiv vid samtliga τ | H-I stärkt — robust mönster, inte tvåpunkts-artefakt |
+  | Monoton trend men ρ signifikant bara vid HÖGA τ | H-I är τ-beroende — signalen existerar men bara i hög-temperatur-regimet; deklarera explicit, skriv INTE som generellt fynd |
+  | Icke-monoton (t.ex. τ=0.5 eller 0.7 avviker) | D-030:s tvåpunkts-resultat var inte representativt för en trend — rapportera ärligt |
+  | Poolat ρ sjunker väsentligt mot 0 med mer data | D-030:s 0.25/0.34 var en gynnsam slump vid litet N — H-I nedgraderas till svagt/inkonklusivt |
+
+- **Förkastade alternativ**:
+  - Återanvända D-030:s R=20-data för τ=0.2/0.9 och bara lägga till nya τ=0.5/0.7 vid R=35 — förkastat, blandar stickprovsstorlekar och gör jämförelsen mellan celler ojämn.
+  - Justera instability(j)-formeln eller separationskriterierna baserat på att D-030:s resultat var "bara modest" — förbjudet; ingen retroaktiv metodändring efter att resultat setts (samma princip som N(j), D-021).
+  - Cross-model-replikation (Claude) i denna omgång — sparas som separat, framtida D-post; blandar τ-robusthet med modell-generalitet.
+- **Påverkar moduler**: `config.py` (RESAMPLE_DRAWS höjs till 35, RESAMPLE_CELLS utökas med τ=0.5 och τ=0.7), `analysis/resample_runner.py` (ingen formeländring, fler celler), `analysis/instability_tool.py` (ingen ändring), `beslutslogg.md`
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
