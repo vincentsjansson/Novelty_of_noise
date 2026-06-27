@@ -1094,3 +1094,57 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 - **Påverkar moduler**: `config.py` (RESAMPLE_DRAWS höjs till 35, RESAMPLE_CELLS utökas med τ=0.5 och τ=0.7), `analysis/resample_runner.py` (ingen formeländring, fler celler), `analysis/instability_tool.py` (ingen ändring), `beslutslogg.md`
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
+
+## D-035 — H-I robusthetsutökning: resultat (fyra τ-punkter, R=35)
+
+- **Datum**: 2026-06-27
+- **Kategori**: Resultat / Metod
+- **Fråga**: Håller H-I:s svagt-positiva fynd (D-030/D-033: ρ=+0.25 poolat, ρ=+0.34 vid τ=0.9, N≈50/cell, två τ-punkter) vid utökning till fyra τ-punkter och högre R, eller var det en artefakt av litet stickprov?
+
+- **Resultat — instabilitet per cell** (N=175 scenarier/cell, 700 totalt, via 140 API-anrop vid R=35. N avser scenarier, inte anrop — ~5 scenarier/anrop × 35 anrop = 175 per cell):
+
+  | τ | N (scenarier) | mean_instability | std |
+  |---|---|---|---|
+  | 0,2 | 175 | 0,1244 | 0,0813 |
+  | 0,5 | 175 | 0,1524 | 0,0950 |
+  | 0,7 | 175 | 0,1774 | 0,0881 |
+  | 0,9 | 175 | 0,2219 | 0,0988 |
+
+  **Strikt monotont stigande över samtliga fyra punkter.**
+
+- **Resultat — Layer 2, ρ(instability, AnomalyScore) med 95%-CI**:
+
+  | τ | ρ | p | 95%-CI | N |
+  |---|---|---|---|---|
+  | 0,2 | +0,143 | 0,059 | [−0,005, +0,285] | 175 |
+  | 0,5 | +0,196 | 0,009 | [+0,049, +0,335] | 175 |
+  | 0,7 | +0,290 | 0,0001 | [+0,148, +0,420] | 175 |
+  | 0,9 | +0,333 | <0,001 | [+0,194, +0,458] | 175 |
+  | **Poolat** | **+0,260** | **<0,001** | **[+0,190, +0,328]** | **700** |
+
+- **Vald tolkning (exakt, inte avrundad)**: Monoton, stigande, positiv trend bekräftad över fyra oberoende τ-punkter. **Korrelationen är statistiskt säkerställd (CI helt över noll) från τ=0,5 och uppåt.** Vid τ=0,2 är resultatet ett GRÄNSFALL — CI nuddar noll ([−0,005, +0,285], p=0,059) — och kan INTE skrivas som bekräftat samband vid denna enskilda τ-punkt, även om den poolade och de högre τ-punkternas resultat är solida. Detta är INTE samma som "signalen finns vid alla τ" — det är "signalen är säkerställd vid τ≥0,5 och förstärks med temperaturen; vid τ=0,2 är den svagast och statistiskt osäker."
+
+- **Mekanism-tolkning**: ρ ökar monotont med τ (0,143 → 0,196 → 0,290 → 0,333). Detta är konsistent med H-I:s ursprungliga hypotes: instabilitet fångar "tunt territorium" i modellens beteende, och tunt territorium blir mer framträdande och mer informativt vid högre samplingstemperatur, där modellen har större utrymme att improvisera. Resultatet bekräftar alltså inte bara sambandet utan även den föreslagna mekanismen bakom det.
+
+- **Jämförelse mot D-030 (robusthetsverifiering)**:
+
+  | Mått | D-030 | D-035 | Förändring |
+  |---|---|---|---|
+  | ρ τ=0,2 | +0,095 [−0,103, +0,286] | +0,143 [−0,005, +0,285] | stabilt, smalare CI |
+  | ρ τ=0,9 | +0,343 [+0,157, +0,506] | +0,333 [+0,194, +0,458] | stabilt, CI-bredd 0,349→0,264 |
+  | ρ poolat | +0,249 [+0,114, +0,375] | +0,260 [+0,190, +0,328] | stabilt, CI-bredd 0,261→0,138 (nästan halverad) |
+
+  Samtliga nya punktestimat ligger inom D-030:s ursprungliga CI:n. Mer data flyttade INTE resultatet — det gjorde det mer precist. Detta är den starkast möjliga formen av robusthetsbekräftelse: stabilt centrum, krympande osäkerhet.
+
+- **Status för H-I**: Detta är H-I:s slutgiltiga, robusthetstestade resultat inom denna modell (GPT-4o) och detta τ-spann. **H-I är det enda av tre testade korpusfria novelty-mekanismer (N(j): D-026/D-029/D-031; H-S: D-033; H-I: D-030/D-033/D-034/denna post) som visar ett robust, signifikant, mekanistiskt förklarbart samband med corpus-baserad AnomalyScore.** Detta ska INTE få överskugga eller tona ner de övriga två resultaten i rapporteringen — kontrasten (två konsekventa negativa/inkonklusiva fynd och ett konsekvent positivt, med skilda och identifierbara orsaker till varje utfall) är själva styrkan i projektets metodkapitel, inte en sidoeffekt att glätta över.
+
+- **Kvarstående, EJ testad begränsning**: Resultatet gäller GPT-4o vid fyra τ-punkter mellan 0,2–0,9. Cross-model-replikation (Claude) och τ-punkter utanför detta spann är inte testade och utgör en separat, framtida fråga (se "Utanför scope" i pre-registreringen D-034).
+
+- **Förkastade alternativ**:
+  - *Rapportera "signalen är bekräftad vid alla τ"* — felaktigt; τ=0,2 är ett statistiskt gränsfall och ska inte avrundas till "bekräftat."
+  - *Tona ner τ=0,2-resultatet eller exkludera det ur tabellen för att presentera en renare bild* — strider mot principen att rapportera alla pre-registrerade mätpunkter, signifikanta eller inte.
+  - *Tolka det stabila resultatet som "inget mer att undersöka"* — cross-model-replikation kvarstår som öppen, namngiven, framtida fråga.
+
+- **Påverkar moduler**: PoC-rapport (metodkapitel, H-I som huvudresultat i novelty-undersökningen; N(j) och H-S som kontrasterande negativa/inkonklusiva delresultat i samma kapitel — inte separerade som om de vore mindre viktiga), `analysis/hi_robustness_analysis.py` (NY), `analysis/resample_topup.py` (NY, engångsskript)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----

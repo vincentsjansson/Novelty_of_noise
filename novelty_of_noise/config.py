@@ -67,9 +67,11 @@ RESULTS_DIR     = "data/results/"
 CORPUS_DIR      = "data/corpus/"
 
 # D-030: Resample-körning för korpusfria novelty-verktyg (H-I + H-S)
-RESAMPLE_DRAWS = 20  # R per cell
-RESAMPLE_CELLS = [   # (provider, model, tau) — låsta per D-030
+RESAMPLE_DRAWS = 35  # R per cell — höjt från 20 (D-034)
+RESAMPLE_CELLS = [   # (provider, model, tau) — utökat per D-034
     ("openai", "gpt-4o", 0.2),
+    ("openai", "gpt-4o", 0.5),  # NY — D-034
+    ("openai", "gpt-4o", 0.7),  # NY — D-034
     ("openai", "gpt-4o", 0.9),
 ]
 # Lokal LM för V2 (H-S, självöverraskning). Primär: GPT-2-medium.
