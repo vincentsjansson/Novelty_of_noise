@@ -991,3 +991,73 @@ COUNT_FLOOR · max_tokens=8192 · spara stop_reason/finish_reason · celler=[LÅ
 - **Påverkar moduler**: README.md (produktbeskrivning), PoC-rapport (hela strukturen — N(j) flyttas från "kärnmekanism" till "testad och förkastad rangordningshypotes" i metodavsnittet), framtida impact-domare-spec, pitch-material
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
+
+## D-033 — D-030-körningens utfall: Layer 1+2+3 för H-I och H-S
+
+- **Datum**: 2026-06-27
+- **Kategori**: Metod / Resultat
+- **Resample-fil**: `data/raw/resample_run_20260627T175036Z.json`
+- **Körningsdata**: 40 API-anrop (GPT-4o, R=20 × {τ=0.2, τ=0.9}), 200 scenarios (200 unika). finish_reason 40/40 = "stop" (STOPPA-grind 2 ren).
+- **Ankarjustering (deklaration)**: MUNDANE-gruppen reviderades en (1) gång före körning: 8–16 ord → 38–41 ord genom tillägg av operationella/processuella detaljer (tidslinje, eskaleringssteg, standardrespons). Inget dramatiskt element tillades. Motivering: ursprunglig MUNDANE–NOVEL-längdskillnad (GPT-2-tokens: 10–19 vs 40–57) utgjorde en identifierbar, mätbar confounder. Denna revision var den enda tillåtna iterationen på ankarfilen; inga fler ändringar görs oavsett framtida utfall.
+
+---
+
+### Layer 1 — Konstruktvaliditet
+
+**H-I (resample-instabilitet):**
+- τ=0.2: mean_instability = 0.1222 (std = 0.078, N = 100)
+- τ=0.9: mean_instability = 0.2462 (std = 0.108, N = 100)
+- Monotonicitetskontroll: 0.1222 < 0.2462 → **PASS**
+
+**H-S (självöverraskning/perplexitet):**
+- 4a Längd-confounder: ρ(n_tokens, PPL) = −0.428, 95%-CI = [−0.535, −0.308], N = 200. |ρ| > 0.4 → längd-confounder FLAGGAD. Längd-residualiserad PPL används parallellt i Layer 2.
+- 4b Ankarseparation MUNDANE vs NOVEL: MUNDANE-max = 94.9, NOVEL-median = 126.8. 94.9 < 126.8 → **PASS**
+- 4c Konfabuleringstest NOVEL vs NONSENS: NOVEL-max = 269.5, NONSENS-median = 199.4. 269.5 > 199.4 → **FYND: PPL-instrumentet kan inte skilja novelty från konfabulering med GPT-2-medium på dessa ankare.** Per beslut 2026-06-27: förstklassigt fynd, inte fallback-trigger. Layer 2 fortsätter med brasklapp. Ingen modellbyte (TinyLlama aktiverades ej).
+
+---
+
+### Layer 2 — Spearman ρ vs AnomalyScore
+
+**H-I (resample-instabilitet):**
+
+| Delmätning | ρ | p | 95%-CI | N |
+|---|---|---|---|---|
+| (a) Poolat | +0.249 | 0.0004 | [+0.114, +0.375] | 200 |
+| (b) Inom cell τ=0.2 | +0.095 | 0.347 | [−0.103, +0.286] | 100 |
+| (c) Inom cell τ=0.9 | +0.343 | 0.0005 | [+0.157, +0.506] | 100 |
+
+τ-confounder-bedömning: poolat ρ är positivt och CI utesluter 0. Pre-registrerad tolkningsregel kräver att BÅDA inom-cell-ρ ska vara ≈ 0 för att deklarera τ-driven signal — detta gäller ej (τ=0.9 är tydligt positiv). Signalen är alltså inte enbart τ-driven. Heterogeniteten är dock verklig och noteras: τ=0.2-korrelationen är nära noll (CI täcker 0 brett) medan τ=0.9 är starkare. Möjlig tolkning: H-I-signalen är genuinare vid hög temperatur, där instabilitet bättre skiljer ut semantiskt sällsynt territorium.
+
+Utfallsmatris-placering (D-030 §7): **PASS — korpusfri signal (H-I) spårar corpus-novelty (positivt fynd).** Tolkas med heterogenitets-reservation: resultatet är robust poolat och inom τ=0.9, men svagt inom τ=0.2. Storleken är modest (ρ ≈ 0.25 poolat).
+
+**H-S (självöverraskning/perplexitet):** [4c-brasklapp aktiv — se Layer 1]
+
+| Delmätning | ρ | p | 95%-CI | N |
+|---|---|---|---|---|
+| Råa PPL | +0.138 | 0.051 | [−0.001, +0.272] | 200 |
+| Längd-residualiserad PPL | +0.170 | 0.016 | [+0.032, +0.302] | 200 |
+
+Råa PPL är gränsenliga (CI tangerar 0 underifrån, p = 0.051). Residualiserade PPL är svagt positiva (CI utesluter 0, p = 0.016) men under 4c-brasklapp: ett positivt ρ här kan spegla att GPT-2-medium ger hög PPL till osammanhängande text snarare än semantisk novelty.
+
+Utfallsmatris-placering (D-030 §7): **INKONKLUSIVT** — svagt positiv signal under 4c-brasklapp omöjliggör ren tolkning. Instrumentet kan inte skilja om det spårar corpus-novelty, textlängd, eller konfabulering. H-S förblir metodologiskt intressant men kräver bättre LM-kalibrering (domänanpassad bas-LM) för ett renare test.
+
+---
+
+### Layer 3 — Konvergent validitet
+
+ρ(instability, surprise) = +0.315, p < 0.001, 95%-CI = [+0.184, +0.435], N = 200.
+
+Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation — konsistent med att båda mäter en gemensam dimension (semantisk sällsynthet/oförutsägbarhet), men korrelationen är måttlig, vilket antyder att de inte är utbytbara.
+
+---
+
+### Sammantagen slutsats D-030
+
+- **H-I (corpus-fritt):** Svagt-till-måttlig positiv signal (ρ ≈ 0.25 poolat, ρ ≈ 0.34 inom τ=0.9). Resultatet är statistiskt signifikant men storleksmässigt modest. Konservativ tolkning: H-I fångar delvis corpus-novelty, särskilt vid hög generationstemperatur. τ-heterogeniteten manar till försiktighet; ett replikat med bredare τ-spann skulle stärka evidensen.
+- **H-S (corpus-fritt):** Inkonklusivt under rådande 4c-brasklapp. Råa PPL gränsenliga; residualiserade svagt positiva. GPT-2-mediums domänshift (WebText → affärsrisk) och dess oförmåga att skilja novelty från konfabulering på ankare begränsar tolkningsmöjligheterna. H-S är inte ogiltigt som idé — det kräver ett bättre kalibrerat instrument.
+- **Konvergent validitet:** ρ = +0.315 — signalerna drar åt liknande håll, stöder inte hypotesen att de mäter helt skilda saker.
+- **Svar på D-030:s grundfråga:** Korpusfri noveltyuppskattning verkar *möjlig men svag* med dessa instrument och N. H-I är mer lovande än H-S. Att finna att ett enkelt resample-instabilitetsmått (utan extern korpus) uppnår ρ ≈ 0.25–0.34 mot AnomalyScore är ett genuint, publicerbart metodfynd — det innebär inte att N(j) rehabiliteras (det använder count-baserad intra-ensemble-frekvens, inte cross-draw instabilitet), men öppnar för en förbättrad korpusfri signal i framtida arbete.
+
+- **Påverkar moduler**: `analysis/novelty_tools_analysis.py`, PoC-rapport (nytt avsnitt: D-030-resultat, metodfynd om korpusfri novelty), eventuellt framtida H-I-integration i pipeline
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
