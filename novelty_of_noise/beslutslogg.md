@@ -724,15 +724,22 @@ N_flat(j) = (1−P(j)) · σ(−β) · c/(c+k)
 - **Påverkar moduler**: `validation/proxy_bundle.py`, `validation/baselines.py`, `analysis/steg3_top10.py` (dokumentationskommentar om vad 16/20 mäter bör läggas till i koden), PoC-rapport (backtestsektion — ρ ska presenteras med konfidensintervall, inte punktestimat)
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
-# D-030 FÖRSLAG — Korpus-fri novelty: pre-registrering + byggspec (två verktyg)
+## D-030 — Korpusfri novelty: pre-registrering + byggspec (V1 resample-instabilitet + V2 självöverraskning)
 
-> **Status:** FÖRSLAG. Detta dokument är BÅDE en pre-registrering OCH en Claude Code-sessionsbrief.
-> **Ordning:** Commit pre-registreringsdelen (allt t.o.m. "Valideringsramverk" + "Låsta parametrar")
-> till `beslutslogg.md` som D-030 INNAN någon kod körs. Resultaten loggas senare som egen D-post.
-> **Forskningsfråga, exakt:** Kan novelty mätas KORPUS-FRITT i AI-domänen? D-026/D-029 visade att
-> ensemble-rarity (N(j)) inte tillförlitligt spårar corpus-novelty. Detta testar två ANDRA
-> korpus-fria signaler. Syftet är att **lära om det går**, inte att rädda novelty. Varje utfall
-> (inkl. "går inte") är ett giltigt fynd så länge designen är pre-registrerad.
+- **Datum**: 2026-06-27
+- **Kategori**: Metod / Pre-registrering
+- **Fråga**: Kan novelty mätas KORPUS-FRITT i AI-domänen? D-026/D-029/D-031 visade att ensemble-rarity N(j) inte tillförlitligt spårar corpus-novelty (ρ ≈ 0,18, tre oberoende mätningar). N(j) retirerades (D-032). Finns det andra, korpus-fria signaler som spårar corpus-novelty bättre?
+- **Valt alternativ**: Testa två korpus-fria signaler via pre-registrerad design. Syftet är att **lära om det går**, inte att rädda novelty. Varje utfall (inkl. "går inte") är ett giltigt fynd så länge designen är pre-registrerad och resultaten rapporteras ärligt.
+  - **V1 (H-I, resample-instabilitet):** Scenarier som modellen sällan återskapar vid upprepade körningar av samma prompt har högre AnomalyScore (corpus-avstånd) än scenarier modellen återskapar stabilt.
+  - **V2 (H-S, självöverraskning/perplexitet):** Scenarier som en separat lokal kausal LM (GPT-2-medium, primär; TinyLlama-1.1B-base, fallback) tilldelar hög perplexitet har högre AnomalyScore än scenarier den finner förväntade. Mätt på varje scenario som fristående yttrande (utan föregående kontext) — medvetet designval med dokumenterad längd-confounder (se §6 nedan).
+- **Förkastade alternativ**: Fortsätta justera N(j)-parametrar — förbjudet (D-021/D-032). Ingen ny körning av befintlig ensemble-design utan att svara på det grundläggande metodfyndet om N(j).
+- **Motivering**: D-032:s metodfynd är en öppen fråga: beror N(j):s svaghet på att det spårar fel sak (frekvens, inte semantisk distans till korpusen), eller på att korpus-fri novelty-mätning strukturellt inte fungerar? D-030 avgör det.
+- **Lokal LM**: GPT-2-medium (345M, McAfee 2019, WebText, MIT-licens) som primär. TinyLlama-1.1B-base som pre-registrerad fallback om Layer 1 ankarseparation faller. Aktiveras av: MUNDANE-max ≥ NOVEL-median på ankardata.
+- **Låsta parametrar**: R=20 draws/cell · celler=GPT-4o×{τ=0.2, τ=0.9} · embedding=all-MiniLM-L6-v2 · korrelation=Spearman+95%-CI · ankarfil=data/anchors_novelty_calibration.json (committad och låst) · ingen dedup/COUNT_FLOOR · max_tokens=8192 · spara stop_reason
+- **Påverkar moduler**: `analysis/resample_runner.py` (NY), `analysis/surprise_tool.py` (NY), `analysis/instability_tool.py` (NY), `analysis/novelty_tools_analysis.py` (NY), `data/anchors_novelty_calibration.json` (NY, låst), `config.py`
+- **Beslutat av**: Projektägare + AI-kollaboratör
+
+> Pre-registreringens fullständiga spec (konceptuell ram, hypoteser, valideringsramverk, utfallsmatris, STOPPA-grindar) följer nedan. Spec-innehållet är normativt och oföränderligt efter commit.
 
 -----
 

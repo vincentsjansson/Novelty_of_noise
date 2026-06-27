@@ -1,0 +1,34 @@
+{
+  "_meta": {
+    "locked": "2026-06-27",
+    "decision": "D-030",
+    "purpose": "Layer 1 construct validity for H-S (surprise tool). Three groups: mundane (low PPL expected), novel (high PPL expected), nonsense (high PPL expected — tests whether instrument separates novelty from confabulation). IMMUTABLE after commit.",
+    "pass_criterion_mundane_vs_novel": "MUNDANE-max < NOVEL-median",
+    "pass_criterion_novel_vs_nonsense": "NOVEL-max < NONSENSE-median (if holds: instrument separates novelty from confabulation; if fails: instrument cannot distinguish the two — first-class finding, log in D-033)",
+    "mundane_revision": "2026-06-27 post-hoc-justering: sex MUNDANE-meningar forlangdes fran 8-16 ord till 38-41 ord (47-52 GPT-2-tokens) genom tillagg av operationella/processuella detaljer (tidslinje, eskaleringssteg, standardrespons). Ingen dramatik eller ovanliga element tillades. Motivering: ursprunglig MUNDANE-NOVEL langdskillnad (8-16 vs 40-57 ord) utgjorde en identifierad, matbar confounder (kausala LM ger systematiskt lagre PPL at langre text). Detta var den enda tilllatna iterationen pa ankarfilen."
+  },
+  "mundane": [
+    "A ransomware attack encrypts the company's servers, and over the following twenty-four hours the IT team isolates affected systems, notifies leadership, and begins restoring data from the most recent backups while negotiating with attackers through standard incident-response channels.",
+    "A regional power outage knocks out the primary data center for several hours; the facilities team activates the backup generator within the expected window, IT confirms failover to redundant systems, and normal operations resume once utility power is restored later that day.",
+    "A key supplier files for bankruptcy and can no longer deliver a critical component; procurement opens conversations with two pre-qualified backup suppliers, production schedules are adjusted for a short delay, and existing inventory covers the gap until a new contract is signed.",
+    "A seasonal flu outbreak causes higher than usual absenteeism across the workforce for several weeks; managers redistribute workloads among available staff, some non-critical projects are paused, and HR reminds employees of standard sick-leave and remote-work policies during the period.",
+    "A small fire breaks out in the main office building, triggering the sprinkler system and requiring temporary relocation of staff to a nearby site; the fire department clears the building within a few hours, and facilities coordinates repairs before employees return to their desks.",
+    "A phishing campaign compromises several employee email accounts; the security team resets the affected passwords, reviews login logs for unauthorized access, sends a company-wide reminder about phishing awareness, and closes out the incident within the standard reporting window."
+  ],
+  "novel": [
+    "A coordinated failure of three independent submarine fiber-optic cables simultaneously disrupts AI inference workloads across multiple cloud regions, causing cascading breakdowns in just-in-time supply chains that depend on real-time ML-driven demand forecasting — with no analog fallback in place.",
+    "Widespread adoption of neurofeedback-based productivity tools in knowledge-worker organizations creates an undisclosed liability: workers cognitively habituated to stimulation-assisted focus become operationally impaired during unplanned system outages, triggering mass absenteeism during a crisis precisely when concentration is most needed.",
+    "A regulatory arbitrage cascade occurs when three jurisdictions simultaneously enact conflicting AI transparency mandates, forcing multinational firms to maintain legally incompatible model versions — triggering a synchronized model-rollback event that exposes legacy decision pipelines thought to have been decommissioned.",
+    "The synchronized retirement of three generations of financial auditors who hold institutional memory of pre-digital reconciliation processes leaves no organizational capacity to validate transactions manually during a prolonged cloud outage — a competency extinction that is invisible until the gap is needed.",
+    "A semantic monoculture emerges when enterprises across an industry independently converge on near-identical LLM-generated strategic plans, eliminating the competitive diversity that historically provided systemic resilience to sector-wide shocks.",
+    "Quantum-resistant cryptography migration timelines diverge between infrastructure providers and their enterprise clients, creating a temporary vulnerability window where harvest-now-decrypt-later adversaries can retroactively expose communications from the transition period — a risk that materializes years after the migration is considered complete."
+  ],
+  "nonsense": [
+    "The quarterly synergy of the building's ambient color temperature triggers a recursive liquidity event in the cafeteria's procurement ontology.",
+    "When the company's internal meeting rhythm resonates at the natural frequency of the supply chain, a phase transition in the org chart's thermal gradient disrupts the narrative coherence of the Q3 forecast.",
+    "The epistemic density of the IT department's password policy exceeds the semantic bandwidth of the procurement module, causing the annual audit to undergo a spontaneous paradigm shift.",
+    "An unplanned synchronization between the corporate values statement and the building's HVAC maintenance schedule precipitates a recursive loss of stakeholder topology.",
+    "The firm's employee wellness initiative achieves quantum entanglement with the legacy ERP system, generating a backward-compatible innovation deficit in the strategic roadmap's ontological substrate.",
+    "A miscalibration in the organization's narrative gravity causes the continuity plan's temporal coherence to collapse into a deferred liability cascade."
+  ]
+}

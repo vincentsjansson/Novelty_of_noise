@@ -65,3 +65,16 @@ RAW_OUTPUT_DIR  = "data/raw/"
 EMBEDDINGS_DIR  = "data/embeddings/"
 RESULTS_DIR     = "data/results/"
 CORPUS_DIR      = "data/corpus/"
+
+# D-030: Resample-körning för korpusfria novelty-verktyg (H-I + H-S)
+RESAMPLE_DRAWS = 20  # R per cell
+RESAMPLE_CELLS = [   # (provider, model, tau) — låsta per D-030
+    ("openai", "gpt-4o", 0.2),
+    ("openai", "gpt-4o", 0.9),
+]
+# Lokal LM för V2 (H-S, självöverraskning). Primär: GPT-2-medium.
+# Fallback (TinyLlama-1.1B-base) aktiveras om Layer 1 ankarseparation faller.
+# Revision "main" — modellvikt-hash fixeras av transformers-cachen vid första nedladdning.
+SURPRISE_LM_NAME = "gpt2-medium"
+SURPRISE_LM_REVISION = "main"
+ANCHOR_FILE = "data/anchors_novelty_calibration.json"
