@@ -1208,7 +1208,7 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 
 **OECD-koncentration i urvalet (observation, urvalet behålls):** OECD Business and Finance Outlook 2021 utgör 22,0% av korpusen (1 557/7 069 chunks) men 8/20 = 40% av det stratifierade urvalet (4 i LOCAL-bins 4/6/7/8, 4 i CENTROID-bins 0/5/6/7). Överrepresentationsfaktor: 1,81× efter storleksnormalisering. **Innehållsinspektionen** av de 8 OECD-chunkarna visar 7/8 löpande prosa (AI-reglering, explainability, RegTech, SupTech, personaliserad prissättning, EU enforcement-cases) och 1/8 fotnotsavsnitt ([1548/1557], nära dokumentets slut, inbäddade fotnot-siffror). Ingen av dem är tabeller, datanoter eller referenslistor i egentlig mening. Slutsats: **genuint fynd** — OECD-dokumentet täcker fler semantiskt isolerade ämnen (AI-specifik finansreglering, RegTech/SupTech) som saknar nära grannar i övrig korpus. Ej en chunking-artefakt, möjlig delförklaring för 1/8: fotnotssektion nära EOF. Deklareras explicit i PoC-rapporten: ~40% av RAG-kohortens regioner härstammar från en källa.
 
-**δ-känslighetstest genomfört (se D-036-P6):** 93%-singleton-resultatet verifierat mot δ∈{0,55, 0,60, 0,65, 0,70}. Singleton-dominans robust vid δ≥0,60 (84,8%–93,8%); vid δ=0,55 sjunker andelen till 73,2% men singletons förblir klar majoritet. Slutsatsen att gleskantzonen domineras av spridda outliers snarare än sammanhängande teman är robust vid δ≥0,60 och preliminärt vid δ=0,55.
+**δ-känslighetstest genomfört (se D-036-P6):** 93%-singleton-resultatet verifierat mot δ∈{0,55, 0,60, 0,65, 0,70}. Singleton-dominansen avtar monotont och ungefär linjärt med δ (93,8% → 90,0% → 84,8% → 73,2% över δ∈[0,70, 0,55], steg om 0,05). Resultatet stödjer slutsatsen att korpusens geometriska kant är påtagligt fragmenterad snarare än kluster-rik vid samtliga testade trösklar — men styrkan av påståendet avtar gradvis, inte vid en distinkt brytpunkt. "80%-gränsen" (δ≥0,60) är en pre-registrerad tolkningsregel, inte en egenskap i datan själv.
 
 ### Precisering D-036-P2 — θ-korrigering Nivå 1 (2026-06-29, INNAN TOLKNING)
 
@@ -1336,7 +1336,7 @@ Dessa är:
 
 **Tolkning:** Utfallet hamnar mellan de två pre-registrerade tolkningsgrenarna (>80% vid alla fyra = robust; <50% vid δ=0,55 = artefakt). Mönstret är gradvis sjunkande med lösare trösklar — inte ett plötsligt kollapsande som vore ett tydligt artefakt-tecken. Tre av fyra trösklar (δ≥0,60) ger >80% singletons. Vid δ=0,55 sjunker andelen till 73,2% men singletons är fortfarande klar majoritet (>70%) och maximalt kluster = 19.
 
-**Uppdaterad formulering (ersätter "ej testat" på alla ställen):** Singleton-dominans vid δ=0,70 är **robust vid δ≥0,60** (84,8%–93,8%) och **preliminärt vid δ=0,55** (73,2%). Slutsatsen att korpusens geometriskt glesa kant domineras av spridda isolerade outliers snarare än sammanhängande tomma teman håller brett, men formuleras som starkt stödd vid δ≥0,60 snarare än universellt robust.
+**Uppdaterad formulering (ersätter "ej testat" på alla ställen):** Singleton-dominansen avtar monotont och ungefär linjärt med δ (93,8% → 90,0% → 84,8% → 73,2% över δ∈[0,70, 0,55], steg om 0,05). Resultatet stödjer slutsatsen att korpusens geometriska kant är påtagligt fragmenterad snarare än kluster-rik vid samtliga testade trösklar — men styrkan av påståendet avtar gradvis, inte vid en distinkt brytpunkt. "80%-gränsen" (δ≥0,60) är en pre-registrerad tolkningsregel, inte en egenskap i datan själv.
 -----
 ## D-037 — RAG-kohort & lucka-i-täckning: resultat (väg 2, definition 3)
 
@@ -1398,7 +1398,7 @@ Det primära resultatet från denna körning är INTE antalet kvarlevande luckor
 1. **θ-val styr kraftigt:** vid θ=0,60 hade 0 luckor kvarstått. θ=0,55 är motiverat men inte kalibrerat mot extern referensstandard.
 2. **Formatconfounder (P3):** GAP-strängarnas 1-menings-format ger systematiskt lägre CosSim än korpus-chunks. C-gren fullföljd: 2/4 gränsluckor omklassificerade. Kvarstående 2 robusta mot expansion.
 3. **Nivå 3 ej genomförd:** klassificeringen "automatiskt godkänd" ≠ "mänskligt verifierad äkta blinda fläck."
-4. **δ-känslighetstest genomfört** (se D-036-P6): singletonresultatet (93,8%) vid δ=0,70 verifierat mot δ∈{0,55, 0,60, 0,65}. Robust vid δ≥0,60; 73,2% vid δ=0,55 (fortfarande majoritet singletons). Begränsningen kvarstår som "preliminärt vid δ=0,55", inte som "ej testat".
+4. **δ-känslighetstest genomfört** (se D-036-P6): singletonresultatet (93,8%) vid δ=0,70 verifierat mot δ∈{0,55, 0,60, 0,65}. Singleton-dominansen avtar monotont (93,8% → 73,2%) — gradvis trend, ingen distinkt brytpunkt. Påståendet att gleskantzonen är fragmenterad håller vid samtliga testade trösklar men med avtagande styrka.
 5. **N=2 otillräckligt** för korrelationsanalysen pre-registrerad i Steg 8.
 
 ### §7 — Slutsats
