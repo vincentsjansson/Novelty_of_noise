@@ -1208,7 +1208,7 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 
 **OECD-koncentration i urvalet (observation, urvalet behålls):** OECD Business and Finance Outlook 2021 utgör 22,0% av korpusen (1 557/7 069 chunks) men 8/20 = 40% av det stratifierade urvalet (4 i LOCAL-bins 4/6/7/8, 4 i CENTROID-bins 0/5/6/7). Överrepresentationsfaktor: 1,81× efter storleksnormalisering. **Innehållsinspektionen** av de 8 OECD-chunkarna visar 7/8 löpande prosa (AI-reglering, explainability, RegTech, SupTech, personaliserad prissättning, EU enforcement-cases) och 1/8 fotnotsavsnitt ([1548/1557], nära dokumentets slut, inbäddade fotnot-siffror). Ingen av dem är tabeller, datanoter eller referenslistor i egentlig mening. Slutsats: **genuint fynd** — OECD-dokumentet täcker fler semantiskt isolerade ämnen (AI-specifik finansreglering, RegTech/SupTech) som saknar nära grannar i övrig korpus. Ej en chunking-artefakt, möjlig delförklaring för 1/8: fotnotssektion nära EOF. Deklareras explicit i PoC-rapporten: ~40% av RAG-kohortens regioner härstammar från en källa.
 
-**δ-känslighetstest EJ genomfört:** 93%-singleton-resultatet rapporteras med begränsning: CosSim-dist thr=0,30 (δ=0,70) testades inte mot alternativa trösklar. Alternativa δ (t.ex. 0,15 eller 0,45) kan ge substantiellt annorlunda klusterstorlekar. Singleton-fyndet är ett observerat faktum vid den valda tröskeln, inte ett robust topologi-påstående.
+**δ-känslighetstest genomfört (se D-036-P6):** 93%-singleton-resultatet verifierat mot δ∈{0,55, 0,60, 0,65, 0,70}. Singleton-dominans robust vid δ≥0,60 (84,8%–93,8%); vid δ=0,55 sjunker andelen till 73,2% men singletons förblir klar majoritet. Slutsatsen att gleskantzonen domineras av spridda outliers snarare än sammanhängande teman är robust vid δ≥0,60 och preliminärt vid δ=0,55.
 
 ### Precisering D-036-P2 — θ-korrigering Nivå 1 (2026-06-29, INNAN TOLKNING)
 
@@ -1320,6 +1320,23 @@ Dessa är:
 2. **local bin9** — 3D-printing/counterfeit-exploateringsgap (WEF 2020 [572], p99,5, svagare förankring)
 
 **Explicit slutsats:** Det substantiella, oberoende fyndet från denna körning är **90%-konfabuleringsfrekvensen** (D-036-P4), inte antalet luckor som överlevde till slutet. Antalet kvarvarande luckor (2/20) beror starkt på θ-val och formatkorrigering; om θ hade satts lägre (t.ex. 0,60) hade 0 luckor kvarstått. Det är metodiken — att Nivå 1 är nödvändig, och att isolerade agenter systematiskt konfabulerar i gles-zon-kontext — som är det transferbara fyndet.
+
+### Tillägg D-036-P6 — δ-känslighetstest singleton-andel (2026-06-29)
+
+**Bakgrund:** D-036-P1 rapporterade 93% singleton-andel vid δ=0,70 (CosSim-dist thr=0,30) men flaggade att alternativa trösklar ej testats. Samma urvalslogik (1 255 percentil-utvalda chunks, p90, agglomerativ klustring, cosinus-avstånd, average linkage) kördes vid δ∈{0,55, 0,60, 0,65}. Beräkningsvägen verifierades mot D-036-P1:s referenspunkt (kontroll: δ=0,70 → 93,8%, 1 148 clusters, max 7) innan lägre δ-rader tolkades.
+
+**Resultat:**
+
+| δ (CosSim-likhet) | distance_threshold | Singleton-% | Max kluster | n_clusters |
+|---|---|---|---|---|
+| 0,55 | 0,45 | 73,2% | 19 | 865 |
+| 0,60 | 0,40 | 84,8% | 17 | 1 002 |
+| 0,65 | 0,35 | 90,0% | 13 | 1 084 |
+| 0,70 (original) | 0,30 | 93,8% | 7 | 1 148 |
+
+**Tolkning:** Utfallet hamnar mellan de två pre-registrerade tolkningsgrenarna (>80% vid alla fyra = robust; <50% vid δ=0,55 = artefakt). Mönstret är gradvis sjunkande med lösare trösklar — inte ett plötsligt kollapsande som vore ett tydligt artefakt-tecken. Tre av fyra trösklar (δ≥0,60) ger >80% singletons. Vid δ=0,55 sjunker andelen till 73,2% men singletons är fortfarande klar majoritet (>70%) och maximalt kluster = 19.
+
+**Uppdaterad formulering (ersätter "ej testat" på alla ställen):** Singleton-dominans vid δ=0,70 är **robust vid δ≥0,60** (84,8%–93,8%) och **preliminärt vid δ=0,55** (73,2%). Slutsatsen att korpusens geometriskt glesa kant domineras av spridda isolerade outliers snarare än sammanhängande tomma teman håller brett, men formuleras som starkt stödd vid δ≥0,60 snarare än universellt robust.
 -----
 ## D-037 — RAG-kohort & lucka-i-täckning: resultat (väg 2, definition 3)
 
@@ -1381,7 +1398,7 @@ Det primära resultatet från denna körning är INTE antalet kvarlevande luckor
 1. **θ-val styr kraftigt:** vid θ=0,60 hade 0 luckor kvarstått. θ=0,55 är motiverat men inte kalibrerat mot extern referensstandard.
 2. **Formatconfounder (P3):** GAP-strängarnas 1-menings-format ger systematiskt lägre CosSim än korpus-chunks. C-gren fullföljd: 2/4 gränsluckor omklassificerade. Kvarstående 2 robusta mot expansion.
 3. **Nivå 3 ej genomförd:** klassificeringen "automatiskt godkänd" ≠ "mänskligt verifierad äkta blinda fläck."
-4. **δ-känslighetstest EJ genomfört** (se D-036-P1): singletonresultatet (93%) vid δ=0,70 ej verifierat mot alternativa trösklar.
+4. **δ-känslighetstest genomfört** (se D-036-P6): singletonresultatet (93,8%) vid δ=0,70 verifierat mot δ∈{0,55, 0,60, 0,65}. Robust vid δ≥0,60; 73,2% vid δ=0,55 (fortfarande majoritet singletons). Begränsningen kvarstår som "preliminärt vid δ=0,55", inte som "ej testat".
 5. **N=2 otillräckligt** för korrelationsanalysen pre-registrerad i Steg 8.
 
 ### §7 — Slutsats
