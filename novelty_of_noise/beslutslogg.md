@@ -1404,3 +1404,14 @@ Det primära resultatet från denna körning är INTE antalet kvarlevande luckor
 ### §7 — Slutsats
 
 Väg 2 (RAG-kohort, definition 3 lucka-i-täckning) fungerar som PoC-demonstration av metodkedjan Nivå 0→1→2. Det transferbara fyndet är kvantifieringen av konfabuleringsbenägenheten (90%) i isolerad gles-zon-RAG-generering, och att Nivå 1 eliminerar praktiskt taget alla falsklarm. Två luckor passerar automatisk silning och är kandidater för mänsklig granskning (Nivå 3) i en fullskalig implementation.
+
+## D-038 — ISO/COSO-bytet genomfördes aldrig; korpusstatus permanent
+
+- **Datum**: 2026-06-29
+- **Kategori**: Korpus
+- **Fråga**: D-019/corpus_manifest reserverade ett framtida byte av ISO 22301/31000/COSO ERM till legitim fulltext ("vid återkomst till Lund"), med D-020 preliminärt reserverat för loggningen. D-020 har sedan använts för ett annat syfte (D_claude-kompletteringsverktyg under kalibreringssweepen), vilket lämnat ISO/COSO-bytet utan tydlig loggad status. D-025 planerades men genomfördes aldrig.
+- **Valt alternativ**: Bytet genomfördes ALDRIG. ISO 31000:2018 (33 chunks) och COSO ERM Framework (469 chunks) kvarstår på provisoriska filer genom hela projektets livstid. ISO 22301 är permanent exkluderad (skannad PDF, ingen extraherbar text). Aktiv korpus fastställs DEFINITIVT som **10 dokument, 7069 chunks** — bekräftat konsekvent med D-036-körningens chunk-räkning.
+- **Förkastade alternativ**: (1) Fortsätta reservera ett "framtida byte" som aldrig sker — otydlig status som riskerar inkonsekvent tolkning i olika dokument. (2) Exkludera ISO 31000/COSO helt — minskar korpusens bredd utan metodologisk vinst.
+- **Motivering**: PoC-rapporten ska gå i tryck med en definitiv korpusbeskrivning. En öppen "väntar på Lund"-flagga som aldrig lösts ut är oacceptabel i en slutgiltig metodbeskrivning — bättre att deklarera begränsningen permanent och tydligt.
+- **Påverkar**: corpus_manifest_D018.md (⚠️-formuleringen uppdaterad till permanent-status), PoC-rapport (metodkapitlets korpusavsnitt: 10 dok/7069 chunks är det definitiva talet; ISO 31000/COSO-begränsningen deklareras explicit).
+- **Beslutat av**: Vincent Jansson

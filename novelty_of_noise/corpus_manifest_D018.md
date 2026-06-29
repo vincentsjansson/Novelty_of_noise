@@ -32,11 +32,11 @@ i corpus-chunk-fördelningen, inte binär frånvaro.
 
 | Fil | Visningsnamn | CosSim SVB | Chunks | Status |
 |-----|-------------|-----------|--------|--------|
-| `ISO-22301-2019.pdf` | ISO 22301:2019 (BCM) | — | 0 | **EXKLUDERAD** — skannad PDF, ingen extraherbar text. Byts mot textversion (LU-bibliotek). Rekörs som D-025. Provisorisk. |
+| `ISO-22301-2019.pdf` | ISO 22301:2019 (BCM) | — | 0 | **EXKLUDERAD** — skannad PDF, ingen extraherbar text. ⚠️ PERMANENT EXKLUDERAD — bytet genomfördes aldrig (se D-038). |
 | `WEF_Global_Risk_Report_2020.pdf` | WEF Global Risks Report 2020 | 0.5145 | 771 | Inkluderad. Alt E (D-024). Bäst-matchande chunk: ECB-depositränt och durationsriskkritik. |
 | `WEF_The_Global_Risks_Report_2021.pdf` | WEF Global Risks Report 2021 | 0.4132 | 786 | Inkluderad. Alt E (D-024). |
 | `WEF_The_Global_Risks_Report_2022.pdf` | WEF Global Risks Report 2022 | 0.4468 | 909 | Inkluderad. Alt E (D-024). |
-| `Compliance-Risk-Management-Applying-the-COSO-ERM-Framework.pdf` | COSO ERM Framework | 0.2920* | 469 | Inkluderad. PASS. Provisorisk fil (D-023). |
+| `Compliance-Risk-Management-Applying-the-COSO-ERM-Framework.pdf` | COSO ERM Framework | 0.2920* | 469 | Inkluderad. PASS. ⚠️ KVARSTÅR PROVISORISK — permanent begränsning, se D-038. Bytet till legitim fulltext genomfördes aldrig. |
 
 ### Tier 2 — Bredare Risk/Resilience
 
@@ -45,7 +45,7 @@ i corpus-chunk-fördelningen, inte binär frånvaro.
 | `Allianz_Risk_Barometer_2022_FINAL.pdf` | Allianz Risk Barometer 2022 | 0.6387 | 188 | Inkluderad. Alt E (D-024). Bäst-matchande chunk: "hiking cycle", "expansionary monetary policy", "market crash looms". |
 | `Aon-2021-GRMS-Asia-Pacific-Region-Report-EN.pdf` | Aon GRMS 2021 (Asia Pacific) | 0.3394 | 87 | **EXKLUDERAD** — OCR-artefakter (garblad tabelltext); CosSim-värdet är ej meningsfullt. |
 | `ba682899-en.pdf` | OECD Business and Finance Outlook 2021 | 0.4644 | 1557 | Inkluderad. Alt E (D-024). Bäst-matchande chunk: likviditetsrisk, herding behaviour, pro-cyklikalitet. Version 2021 (ej 2022, D-023). |
-| `ISO-3100-2018.pdf` | ISO 31000:2018 (Risk Management) | 0.2531* | 33 | Inkluderad. PASS. Provisorisk fil (D-023). Lågt chunk-antal — troligen kort extraherad text. |
+| `ISO-3100-2018.pdf` | ISO 31000:2018 (Risk Management) | 0.2531* | 33 | Inkluderad. PASS. ⚠️ KVARSTÅR PROVISORISK — permanent begränsning, se D-038. Bytet till legitim fulltext genomfördes aldrig. |
 | `nistspecialpublication800-30r1.pdf` | NIST SP 800-30r1 (Risk Assessment) | 0.2899 | 906 | Inkluderad. PASS. |
 | `nistspecialpublication800-34r1.pdf` | NIST SP 800-34r1 (Contingency Planning) | 0.2641 | 1113 | Inkluderad. PASS. |
 
@@ -95,7 +95,4 @@ PoC-rapporten ska redovisa:
 
 ## Uppföljning
 
-- **D-025** (planerad): Byt ISO 22301 mot textversion; kör om absens-verifiering för detta dokument.
-  Krav: max CosSim < 0.30 (PASS-villkor). Om WARN: tillämpa D-024 Alt E på nytt.
-- **D-025** (planerad): Vid byte av COSO ERM och ISO 31000 till legitima fulltexter — kör om.
-  Notera att `*`-markerade värden är preliminära tills bytet genomförts.
+**D-038 (2026-06-29, genomfört):** ISO 22301/31000/COSO ERM-bytet genomfördes ALDRIG. D-025 genomfördes aldrig. Aktiv korpus = 10 dokument, 7069 chunks — definitivt och stängt. `*`-markerade CosSim-värden (COSO ERM, ISO 31000) är och förblir preliminära. Deklareras som explicit begränsning i PoC-rapporten.
