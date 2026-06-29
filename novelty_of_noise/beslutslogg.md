@@ -1209,4 +1209,181 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 **OECD-koncentration i urvalet (observation, urvalet behålls):** OECD Business and Finance Outlook 2021 utgör 22,0% av korpusen (1 557/7 069 chunks) men 8/20 = 40% av det stratifierade urvalet (4 i LOCAL-bins 4/6/7/8, 4 i CENTROID-bins 0/5/6/7). Överrepresentationsfaktor: 1,81× efter storleksnormalisering. **Innehållsinspektionen** av de 8 OECD-chunkarna visar 7/8 löpande prosa (AI-reglering, explainability, RegTech, SupTech, personaliserad prissättning, EU enforcement-cases) och 1/8 fotnotsavsnitt ([1548/1557], nära dokumentets slut, inbäddade fotnot-siffror). Ingen av dem är tabeller, datanoter eller referenslistor i egentlig mening. Slutsats: **genuint fynd** — OECD-dokumentet täcker fler semantiskt isolerade ämnen (AI-specifik finansreglering, RegTech/SupTech) som saknar nära grannar i övrig korpus. Ej en chunking-artefakt, möjlig delförklaring för 1/8: fotnotssektion nära EOF. Deklareras explicit i PoC-rapporten: ~40% av RAG-kohortens regioner härstammar från en källa.
 
 **δ-känslighetstest EJ genomfört:** 93%-singleton-resultatet rapporteras med begränsning: CosSim-dist thr=0,30 (δ=0,70) testades inte mot alternativa trösklar. Alternativa δ (t.ex. 0,15 eller 0,45) kan ge substantiellt annorlunda klusterstorlekar. Singleton-fyndet är ett observerat faktum vid den valda tröskeln, inte ett robust topologi-påstående.
+
+### Precisering D-036-P2 — θ-korrigering Nivå 1 (2026-06-29, INNAN TOLKNING)
+
+**Korrigerad parameter (ej retroaktiv resultatjustering):** θ_absens=0,30 (D-017) kalibrerades för absens-riktningen: ett scenario räknas som FRÅNVARANDE i C om max CosSim < 0,30. Denna tröskel återanvändes felaktigt i Nivå 1-implementeringen för konfabuleringsriktningen: en lucka klassades som "konfabulerad" (täckt av C) om max CosSim ≥ 0,30. Felet identifierades INNAN något tolkades, vid granskning av 100%-konfabuleringsutfallet med CosSim-spann 0,53–0,78.
+
+**Felet:** Riktningsinversion — en låg tröskel (0,30) gör det orimligt lätt att klassa något som "redan täckt", eftersom CosSim 0,53–0,78 indikerar tematisk koppling men inte substantiell täckning av den specifika luckan. Known-related mean i original-karakteriseringen var ~0,657, vilket innebär att praktiskt taget all tematisk beröring triggade "konfabulerad".
+
+**Korrigering:** θ_match=0,55 används operativt för Nivå 1 ("luckan är substantiellt täckt"). Motivering: konsistent med SVB-backtest-logiken (θ_match-nivå), och CosSim ≥ 0,55 indikerar meningsfull semantisk täckning snarare än ytlig tematisk beröring.
+
+**Båda resultaten rapporteras i D-037 (resultatlogg):**
+- θ=0,30: 20/20 konfabulerade (100%) — referens, konceptuellt fel tillämpat
+- θ=0,55: se utfall i D-037
+
+### Tillägg D-036-P3 — Riktad längd/format-diagnos på θ=0,55-gränsresultat (2026-06-29)
+
+**Bakgrund:** θ=0,55-körningen gav 4/20 frånvarande, alla LOCAL gap-typ, med sim 0,5323–0,5423 (dvs. nära tröskeln). Frågan: är det LOCAL-vs-CENTROID-mönstret ett genuint fynd, eller drivet av att GAP-strängarnas 1-menings-format ger systematiskt lägre CosSim än de ~400-tecken-långa korpus-chunks de jämförs mot?
+
+**Diagnostisk metod (C-gren, pre-registrerad):** Utvalda 5 luckor testades genom att GAP-strängen expanderades till 3–5 meningar (samma sakinnehåll, ingen ny fakta, korpus-chunk-jämförbar längd) via GPT-4o (τ=0,3). Utökad version embeddes och max CosSim mot hela korpusen beräknades. Jämförelse: kort-sim (känd) vs utökad-sim, och om klassen vid θ=0,55 bytte.
+
+**Steg 1 — Initial 5-punktsdiagnos:**
+
+| Lucka | Typ | Kort-sim | Utökad-sim | Diff | Byter klass? |
+|---|---|---|---|---|---|
+| local bin0 | klarade | 0,5416 | 0,6743 | +0,1327 | JA (fran→konf) |
+| local bin9 | klarade | 0,5323 | 0,5028 | −0,0084 | nej |
+| centroid bin2 | konfab. | 0,5977 | 0,6647 | +0,0670 | nej |
+| centroid bin9 | konfab. | 0,5633 | 0,6936 | +0,1303 | nej |
+| centroid bin6 | konfab. | 0,7798 | 0,7719 | −0,0079 | nej |
+
+Utfall: **C-gren (blandat)**. Confounder riktad (expansion höjer similarity, mean diff +0,069), men klassbyte skedde bara för bin0 (1/5). bin6 (sim=0,78) stabilt. Centroid-konfabulerade punkter nära tröskeln (bin2, bin9) höjs men byter inte klass eftersom de startade ≥θ.
+
+**Steg 2 — Fullföljd C-gren, de 3 återstående frånvarande:**
+
+| Lucka | Kort-sim | Utökad-sim | Diff | Byter klass? |
+|---|---|---|---|---|
+| local bin3 | 0,5354 | 0,5756 | +0,0402 | JA (fran→konf) |
+| local bin4 | 0,5423 | 0,5489 | +0,0066 | nej |
+| local bin9 | 0,5323 | 0,5028 | −0,0295 | nej (bekräftat i Steg 1) |
+
+**Klassbyten totalt: 2/4** (bin0 och bin3 omklassificerade till konfabulerade).
+
+**FINAL θ=0,55-resultat efter formatkorrigering: 2/20 frånvarande, 18/20 konfabulerade.**
+
+Kvarstående frånvarande:
+- **local bin4** (OECD [1168], sim=0,5423, utökad=0,5489): "The potential cybersecurity risks associated with the integration of SupTech applications, cloud computing, and blockchain technology are not addressed."
+- **local bin9** (WEF 2020 [572], sim=0,5323, utökad=0,5028): "The risk of 3D printing technology being exploited by malicious cyber actors to create counterfeit products or components is implied but not fully addressed."
+
+**Tolkning av mönstret:** Riktad confounder bekräftad och fullföljd. Expansion höjer similarity (4/4 positiv eller nära-noll diff, ingen sänker substantiellt), och slår igenom som klassbyte för luckor nära tröskeln på frånvarosidan. bin4 och bin9 är robusta: bin4 rör sig minimalt (+0,007, stannar under θ), bin9 sänks faktiskt (−0,030). Detta är det underlag Nivå 2 körs på — inte den ursprungliga 4/20-siffran.
+
+**Notering:** LOCAL-vs-CENTROID-mönstret delvis en formatartefakt (2 av 4 LOCAL-luckor omklassificerades). De kvarstående 2/20 är båda LOCAL, men urvalet är för litet för att hävda LOCAL-typ som prediktiv för äkta frånvaro — detta är ett observationsfynd, inte en slutsats.
+
+### Tillägg D-036-P4 — 90%-konfabuleringsfrekvens: fynd om RAG-metoden (2026-06-29)
+
+**Oberoende av Nivå 2:s utfall.** Av 20 agenter, var och en tilldelad en isolerad gles korpus-zon (5–6 chunks kontext), konfabulerade 18 (90%) en lucka som vid bred korpussökning (Nivå 1, formatkorrigerad) visade sig redan vara täckt någonstans i de 7 069 chunksen agenten inte fick se. Detta bekräftar konkret och kvantitativt varningen i A1/A3 i genomförbarhetsanalysen: en isolerad agent med begränsad kontext är i hög grad benägen att felaktigt tro att ett ämne saknas, eftersom den bara kan se sin egen lilla del av korpusen.
+
+**Konsekvens för metoden:** Nivå 1 (bred korpussökning) är en NÖDVÄNDIG kontroll för denna metod, inte en formalitet. Utan den hade 18/20 falska luckor riskerat att presenteras som fynd. Detta är oberoende av om de 2 kvarvarande luckorna klarar Nivå 2 — 90%-attritionen är i sig ett mätbart resultat om hur konfabuleringsbenägen denna typ av isolerad, korpus-läsande generering är.
+
+**Detaljerad attritionkedja:**
+- 20 agenter → 20 GAP-luckor genererade
+- θ=0,30 (referens, fel riktning): 20/20 konfabulerade
+- θ=0,55 (operativ): 4/20 frånvarande
+- Formatkorrigering (C-gren, bin0 + bin3 omklassificerade): 2/20 frånvarande
+- Attrittion total: 18/20 (90%) avfärdade som täckta av korpusen
+
+### Tillägg D-036-P5 — Nivå 2 + N=2-deskriptiv + specificitet + slutsammanfattning (2026-06-29)
+
+**Nivå 2 — Trivialitetsdomare (GPT-4o, τ=0,2, oberoende formulerad):**
+
+Domarprompt oberoende från tidigare filtersteg — luckan bedömdes på egna meriter utan kännedom om silningskedjan.
+
+| Lucka | Källa | VERDICT | CONFIDENCE | REASONING (trunkerat) |
+|---|---|---|---|---|
+| local bin4 | OECD [1168] | **NON-TRIVIAL** | — | "specific integration of SupTech applications, cloud computing, and blockchain technology introduces unique and complex challenges... not yet universally addressed in standard risk documentation" |
+| local bin9 | WEF 2020 [572] | **NON-TRIVIAL** | — | "specific risk of its exploitation by cyber actors to create counterfeit products is a nuanced and emerging threat... not commonly expected to be fully addressed in standard risk documentation" |
+
+Båda klarar Nivå 2. **Slutresultat Nivå 2: 2/2 NON-TRIVIAL.**
+
+**Steg 2 — N=2-deskriptiv analys (ej statistisk):**
+
+N=2 är otillräckligt för statistisk korrelationsanalys. Steg 8:s pre-registrerade korrelationsfråga (gap-extremitet vs Nivå 1+2-utfall) förblir **EJ BESVARAD pga attrition**, inte besvarad-och-negativ. Detta rapporteras som metodbegränsning (litet urval efter silning), inte som ett nollresultat.
+
+Deskriptiva observationer utan statistisk vikt:
+- Båda kvarvarande är LOCAL gap-typ (0/10 CENTROID-luckor överlevde hela kedjan — 10/10 konfabulerade). Mönster: LOCAL 2/10 = 20% överlevnad; CENTROID 0/10 = 0%. Konsekvent men ej statistiskt robust vid detta N.
+- Percentilpositioner: bin4=94,5 percentil (måttlig); bin9=99,5 percentil (extrem). En måttlig och en extrem position bland de kvarstående — ingen uppenbar "extremare = mer sannolikt äkta"-trend kan hävdas.
+
+**Steg 3 — Specificitetsbedömning:**
+
+| Lucka | Källanker (ANCHOR-fält) | Specificitet |
+|---|---|---|
+| local bin4 | Citerar "cloud computing, which allows for greater and more flexible storage..." + "SupTech applications evolve along..." | **JA** — fraser tillräckligt specifika för att lokalisera källpassagen |
+| local bin9 | Innehåller "3D Printed Pros- fy-pursue-and-punish-malicious-cyber-actors thetics" — tydligt chunkningsartefakt (orelaterade texter sammanfogade) | **DELVIS** — ämnesidentifiering möjlig ("3D Printed Prosthetics"), men förankringen svagare pga förorenat chunk |
+
+**Steg 4 — Slutlig sammanfattning, väg 2 komplett:**
+
+```
+20 regioner (Nivå 0, stratifierat, 10 LOCAL + 10 CENTROID, p90–max)
+→ 20 luckor genererade (GPT-4o τ=0,7, RAG-kontext 5–6 chunks/region)
+→ Nivå 1 θ=0,30 (referens, fel riktning): 0/20 frånvarande
+→ Nivå 1 θ=0,55 (operativ): 4/20 frånvarande
+→ Formatkorrigering (C-gren, P3): 2/20 frånvarande robusta
+→ Nivå 2 (trivialitetsdomare, oberoende): 2/2 NON-TRIVIAL
+→ Nivå 3: medvetet EJ genomförd (väg 2, PoC-demo)
+```
+
+**Slutresultat: 2 automatiskt godkända luckor (Nivå 0+1+2), ej mänskligt verifierade (Nivå 3).**
+
+Dessa är:
+1. **local bin4** — SupTech/cloud/blockchain cybersecurity-integrationsgap (OECD [1168], p94,5)
+2. **local bin9** — 3D-printing/counterfeit-exploateringsgap (WEF 2020 [572], p99,5, svagare förankring)
+
+**Explicit slutsats:** Det substantiella, oberoende fyndet från denna körning är **90%-konfabuleringsfrekvensen** (D-036-P4), inte antalet luckor som överlevde till slutet. Antalet kvarvarande luckor (2/20) beror starkt på θ-val och formatkorrigering; om θ hade satts lägre (t.ex. 0,60) hade 0 luckor kvarstått. Det är metodiken — att Nivå 1 är nödvändig, och att isolerade agenter systematiskt konfabulerar i gles-zon-kontext — som är det transferbara fyndet.
 -----
+## D-037 — RAG-kohort & lucka-i-täckning: resultat (väg 2, definition 3)
+
+**Datum:** 2026-06-29
+**Kategori:** Resultat / metodutvärdering
+**Beslutat av:** Vincent Jansson
+**Referens:** D-036 (pre-registrering + precisering P1–P5)
+
+### §1 — Körningsparametrar
+
+| Parameter | Värde |
+|---|---|
+| Korpus | 7 069 chunks (oförändrat sedan D-017) |
+| Embedding-modell | all-MiniLM-L6-v2 (384-dim, L2-norm) |
+| Gap-typer | LOCAL (NN-gap) + CENTROID (centroid-gap) |
+| Percentiltröskel | p90 (låst i D-036) |
+| Stratifiering | 10 bins × 2 typer = 20 regioner |
+| RAG-kontext per agent | k=5 grannar + representativ chunk (6 chunks totalt) |
+| Generering | GPT-4o, τ=0,7, 20 agenter |
+| Nivå 1 θ | θ_match=0,55 (operativ); θ=0,30 rapporteras som referens |
+| Nivå 2 | GPT-4o, τ=0,2, oberoende formulerad domare |
+| Nivå 3 | EJ genomförd (väg 2, PoC-demo) |
+
+### §2 — Attritionkedja
+
+```
+20 regioner (Nivå 0)
+→ 20 luckor genererade (RAG, Steg 4)
+→ Nivå 1 θ=0,30 (referens, konceptuellt fel riktning): 0/20 frånvarande, 20/20 konfab.
+→ Nivå 1 θ=0,55 (operativ): 4/20 frånvarande, 16/20 konfab.
+→ Längd/format-korrigering (C-gren, D-036-P3): 2 av 4 omklassificerade → 2/20 robusta
+→ Nivå 2 trivialitetsdomare (oberoende): 2/2 NON-TRIVIAL
+→ Nivå 3: EJ genomförd
+```
+
+**Attrittion: 18/20 (90%) avfärdade som konfabulerade.**
+
+### §3 — Huvud-fynd: 90%-konfabuleringsfrekvens
+
+Det primära resultatet från denna körning är INTE antalet kvarlevande luckor, utan konfabuleringsfrekvensen: 18/20 (90%) agenter, tilldelade en isolerad gles korpus-zon med 5–6 chunks, genererade en lucka som redan täcks någonstans i de 7 069 chunks agenten inte fick se. Detta bekräftar genomförbarhetsanalysens varning (A1/A3, D-036) och kvantifierar den konkret.
+
+**Konsekvens:** Nivå 1 (bred korpussökning) är nödvändig kontroll, inte formalitet. Den är det metodologiskt belastade steget i väg 2.
+
+### §4 — Kvarstående luckor (automatiskt godkänt Nivå 0+1+2, ej mänskligt verifierat)
+
+| Lucka | Källa | Percentil | GAP-text | Nivå 2 | Specificitet |
+|---|---|---|---|---|---|
+| local bin4 | OECD [1168] | p94,5 | "The potential cybersecurity risks associated with the integration of SupTech applications, cloud computing, and blockchain technology are not addressed." | NON-TRIVIAL | JA — specifikt förankrad i källpassage |
+| local bin9 | WEF 2020 [572] | p99,5 | "The risk of 3D printing technology being exploited by malicious cyber actors to create counterfeit products or components is implied but not fully addressed." | NON-TRIVIAL | DELVIS — chunkningsartefakt i ANCHOR, svagare förankring |
+
+### §5 — Deskriptiva observationer (N=2, ej statistiskt)
+
+- Båda kvarvarande är LOCAL gap-typ. CENTROID-typ: 0/10 överlevde (100% konfab.). LOCAL-typ: 2/10 överlevde (80% konfab.). Mönstret är konsekvent men inte statistiskt robust vid detta N.
+- Pre-registrerad korrelationsfråga (gap-extremitet vs Nivå 1+2-utfall, Steg 8): **EJ BESVARAD pga attrition**. N=2 möjliggör inte ρ-beräkning. Detta är en metodbegränsning, inte ett nollresultat.
+- OECD-källans överrepresentation (8/20 = 40% av regioner, 1,81× efter storleksnormering, loggat D-036-P1): gav 1 av 2 slutluckor. Ingen slutsats om käll-bias möjlig vid N=2.
+
+### §6 — Metodbegränsningar (pre-registrerade + tillkommande)
+
+1. **θ-val styr kraftigt:** vid θ=0,60 hade 0 luckor kvarstått. θ=0,55 är motiverat men inte kalibrerat mot extern referensstandard.
+2. **Formatconfounder (P3):** GAP-strängarnas 1-menings-format ger systematiskt lägre CosSim än korpus-chunks. C-gren fullföljd: 2/4 gränsluckor omklassificerade. Kvarstående 2 robusta mot expansion.
+3. **Nivå 3 ej genomförd:** klassificeringen "automatiskt godkänd" ≠ "mänskligt verifierad äkta blinda fläck."
+4. **δ-känslighetstest EJ genomfört** (se D-036-P1): singletonresultatet (93%) vid δ=0,70 ej verifierat mot alternativa trösklar.
+5. **N=2 otillräckligt** för korrelationsanalysen pre-registrerad i Steg 8.
+
+### §7 — Slutsats
+
+Väg 2 (RAG-kohort, definition 3 lucka-i-täckning) fungerar som PoC-demonstration av metodkedjan Nivå 0→1→2. Det transferbara fyndet är kvantifieringen av konfabuleringsbenägenheten (90%) i isolerad gles-zon-RAG-generering, och att Nivå 1 eliminerar praktiskt taget alla falsklarm. Två luckor passerar automatisk silning och är kandidater för mänsklig granskning (Nivå 3) i en fullskalig implementation.
