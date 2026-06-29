@@ -1195,4 +1195,18 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
   - Slå ihop specificitet och äkthet till ett mått — de mäter olika saker.
 - **Påverkar moduler**: ny `analysis/gap_detection.py` (Nivå 0), ny `analysis/rag_runner.py`, ny `analysis/gap_verification.py` (Nivå 1–2), `config.py` (RAG-konfiguration, percentiltröskel=90, k=5), PoC-rapport (separat avsnitt, definition 3, väg 2)
 - **Beslutat av**: Projektägare + AI-kollaboratör
+
+### Precisering D-036-P1 — Singleton-fynd + stratifierat urval (2026-06-29)
+
+**Observation (C5 stängt):** Körning bekräftar 10 dokument / 7 069 chunks aktiv korpus (2 exkluderade: ISO-22301 scanned PDF, Aon OCR-artefakter).
+
+**Singleton-fynd:** Agglomerativ klustring (CosSim-dist thr=0.30, δ=0.70) av de 1 255 percentil-utvalda chunksen ger 1 148 distinkta zoner — 93% singletons (1 077/1 148), maxkluster=7. Korpusens geometriskt glesa kant består av spridda enskilda outliers, inte sammanhängande tomma teman. Jaccard-överlapp mellan lokalt-gap och centroid-gap: 0.127 (måtten är icke-redundanta, pekar på olika regioner). **Empirisk bekräftelse av A1b:s varning:** geometrisk gleshet ≡ isolerade formuleringsavvikelser snarare än tematiska luckor — gör Nivå 1–2 nödvändiga för att sålla bort rena formuleringsoutliers.
+
+**Urval (LÅST):** Stratifierat urval, 10 chunks från lokalt-gap + 10 från centroid-gap = 20 regioner totalt. Inom varje gap-typ: urvalet sprids jämnt över p90–max-intervallet i 10 lika kvantilbins (ett urval per bin = täcker både måttligt och extremt glesa punkter). Motivering: (a) praktisk kvotgräns ~20 agenter, (b) låter Nivå 1–2 testa om extremhet korrelerar med lucka-kvalitet — om de extremaste ger sämre/trivialare luckor än de måttliga syns det i utfallet (pre-registrerad korrelationsanalys Steg 8). Varje utvald region taggas med gap-typ och percentilposition (behövs för Steg 8).
+
+**Kontext per agent:** representativ chunk + k=5 grannar (närmaste i embeddingrum). Agenten informeras om vilken gap-typ och var i p90–max-spektrumet regionen kom från.
+
+**OECD-koncentration i urvalet (observation, urvalet behålls):** OECD Business and Finance Outlook 2021 utgör 22,0% av korpusen (1 557/7 069 chunks) men 8/20 = 40% av det stratifierade urvalet (4 i LOCAL-bins 4/6/7/8, 4 i CENTROID-bins 0/5/6/7). Överrepresentationsfaktor: 1,81× efter storleksnormalisering. Slutsats: OECD-dokumentet har disproportionerligt många geometriskt isolerade/perifera chunks relativt sin korpusandel — ett substantiellt fynd om just detta dokuments karaktär i embeddingrum, inte ett urvalsproblem att korrigera. Deklareras explicit i PoC-rapporten: ~40% av RAG-kohortens regioner härstammar från en källa.
+
+**δ-känslighetstest EJ genomfört:** 93%-singleton-resultatet rapporteras med begränsning: CosSim-dist thr=0,30 (δ=0,70) testades inte mot alternativa trösklar. Alternativa δ (t.ex. 0,15 eller 0,45) kan ge substantiellt annorlunda klusterstorlekar. Singleton-fyndet är ett observerat faktum vid den valda tröskeln, inte ett robust topologi-påstående.
 -----
