@@ -1148,3 +1148,51 @@ Instrumenten konvergerar. H-I och H-S fångar delvis samma latenta variation —
 - **Påverkar moduler**: PoC-rapport (metodkapitel, H-I som huvudresultat i novelty-undersökningen; N(j) och H-S som kontrasterande negativa/inkonklusiva delresultat i samma kapitel — inte separerade som om de vore mindre viktiga), `analysis/hi_robustness_analysis.py` (NY), `analysis/resample_topup.py` (NY, engångsskript)
 - **Beslutat av**: Projektägare + AI-kollaboratör
 -----
+
+## D-036 — Pre-registrering: RAG-kohort & lucka-i-täckning (tredje novelty-definitionen, väg 2)
+
+- **Datum**: 2026-06-29
+- **Kategori**: Metod / Produkt
+- **Status**: VÄG 2 VALD (smal PoC-demo). Generering + Nivå 0–2 körs. **Nivå 3 (mänsklig äkthetsbedömning) MEDVETET UTELÄMNAD.** Konsekvens, deklarerad i förväg: luckorna kan INTE rapporteras som "verifierat äkta" — endast som "geometriskt + automatiskt silade, ej mänskligt validerade". RAG-kohorten är ett KOMPLEMENT till den blinda ensemblen, inte en ersättning.
+- **Fråga**: Kan en korpus-LÄSANDE agentkohort, styrd mot geometriskt identifierade glesa regioner i C, formulera luckor som överlever automatisk silning (frånvaro i hela C + icke-trivialitet) — utan mänsklig slutvalidering?
+- **Design** (LÅST före körning):
+  - **Nivå 0 (NY):** beräkna BÅDA gap-typerna över HELA C:s cachade embeddings — lokalt gap (NN-distans) och kant/outlier (centroid-avstånd). Percentiltröskel: regioner över **90:e percentilen** på ENDERA måttet går vidare (LÅST — inte ett fast antal). Rapportera fördelningshistogram för båda måtten FÖRE tröskeln tillämpas.
+  - Retrieval: k=**5** chunks per agent, STYRDA av Nivå 0 — varje agent som tilldelas en region över tröskeln får de 5 chunks närmast den punkten (lokalt gap) eller den mest perifera chunken (kant/outlier) — agenten informeras om VILKEN gap-typ regionen kom från.
+  - Antal agenter/luckor: **så många regioner som klarar 90:e-percentil-tröskeln** (konsekvens av korpusens geometri, inte ett förvalt tal). Om antalet blir opraktiskt stort eller litet vid faktisk körning: STOPPA och justera percentilen — men justeringen görs INNAN agenterna körs på data, inte efter att resultat setts.
+  - Agenter får **OLIKA** regioner (inte delade) — undviker konvergens mot samma lucka.
+  - Tvåstegsprompt: (1) lucka-identifiering från chunksens faktiska innehåll + motivering kopplad till VILKEN gap-typ regionen kom från (INTE från en inmatad ramverkslista — undviker prompt-eko), (2) scenario riktat mot namngiven lucka.
+  - Verifieringsnivåer som körs: **0 + 1 + 2.** Nivå 3 EJ körd (väg 2).
+- **Pre-registrerad definition av "äkta lucka" (väg 2-version)**:
+  En lucka räknas som **AUTOMATISKT GODKÄND** (ej "verifierat äkta" — den distinktionen kräver Nivå 3) endast om BÅDA gäller:
+  (a) frånvarande i HELA C (Nivå 1: närmaste chunk i hela C under θ_absens = 0,30 CosSim — samma som D-017, för konsistens),
+  (b) icke-trivial (Nivå 2: trivialitetsdomare klassar den som ej allmänt-förväntad).
+  En lucka som passerar (a) men faller (b) loggas som "frånvarande men trivial".
+  En lucka som faller (a) loggas som "konfabulerad/falsk".
+  **Explicit begränsning:** "automatiskt godkänd" ≠ "äkta" — utan Nivå 3 kan irrelevans och medvetet utelämnande inte uteslutas.
+- **Pre-registrerade metriker**:
+  - **Nivå 0-spridning:** fördelningshistogram för BÅDA gap-måtten (lokalt + kant/outlier) över hela C. Notera om de två måtten pekar på överlappande eller olika regioner.
+  - Lucka-äkthetsandel (väg 2-definition): andel av de percentil-utvalda luckorna som passerar Nivå 0+1+2.
+  - Lucka-specificitet: kan en oberoende läsare peka på exakt korpusmening/sektion luckan syftar på? [Ja/Nej per lucka, bedömt av projektägaren — begränsat mänskligt inslag, EJ Nivå 3 i full mening.]
+  - Konfabuleringsandel: andel luckor som faller Nivå 1.
+  - Korrelation mellan Nivå 0:s gap-mått (separat för lokalt och kant/outlier) och specificitet/äkthet.
+- **Pre-registrerad tolkningstabell**:
+  | Utfall | Tolkning |
+  |---|---|
+  | Hög äkthetsandel (Nivå 0–2) + hög specificitet | Pipelinen fungerar för automatiserad första sil — kandidat för väg 1 (Nivå 3) som nästa steg |
+  | Hög specificitet men låg äkthetsandel | Agenten övertygande men konfabulerar — deklareras tydligt, INTE byggas vidare på utan Nivå 3 |
+  | Låg specificitet | Luckorna vaga oavsett äkthet — lågt produktvärde |
+  | Endera/båda gap-mått korrelerar med specificitet/äkthet | Geometrisk gleshet är en användbar förfilter-signal — ange VILKET mått som driver det |
+  | Inget gap-mått korrelerar | Geometrisk gleshet ≠ meningsfull lucka (bekräftar A1b-varningen) — negativ delslutsats |
+- **EXPLICIT UTANFÖR scope**:
+  - Att köra AnomalyScore/N(j)/H-I/H-S på RAG-output och tolka som jämförbart med blinda kohorten — METODFEL (RAG-scenarier ej oberoende av C).
+  - Att blanda RAG-scenarier i den blinda kohortens analyser.
+  - Att påstå luckor som "verifierat äkta" — väg 2 saknar Nivå 3.
+  - Nivå 3 / mänsklig blind-bedömning av samtliga percentil-utvalda luckor (sparas för ev. framtida väg 1).
+- **Förkastade alternativ**:
+  - Bygga RAG som ersättning för blinda ensemblen — förkastat.
+  - Verifiera luckor enbart med Nivå 2-domare utan Nivå 0+1 — cirkulärt.
+  - Låta agenten söka fritt i C utan Nivå 0-styrning — ökar konfabuleringsutrymmet utan kostnadsskäl.
+  - Slå ihop specificitet och äkthet till ett mått — de mäter olika saker.
+- **Påverkar moduler**: ny `analysis/gap_detection.py` (Nivå 0), ny `analysis/rag_runner.py`, ny `analysis/gap_verification.py` (Nivå 1–2), `config.py` (RAG-konfiguration, percentiltröskel=90, k=5), PoC-rapport (separat avsnitt, definition 3, väg 2)
+- **Beslutat av**: Projektägare + AI-kollaboratör
+-----
