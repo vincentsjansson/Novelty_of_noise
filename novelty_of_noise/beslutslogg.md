@@ -1415,3 +1415,29 @@ Väg 2 (RAG-kohort, definition 3 lucka-i-täckning) fungerar som PoC-demonstrati
 - **Motivering**: PoC-rapporten ska gå i tryck med en definitiv korpusbeskrivning. En öppen "väntar på Lund"-flagga som aldrig lösts ut är oacceptabel i en slutgiltig metodbeskrivning — bättre att deklarera begränsningen permanent och tydligt.
 - **Påverkar**: corpus_manifest_D018.md (⚠️-formuleringen uppdaterad till permanent-status), PoC-rapport (metodkapitlets korpusavsnitt: 10 dok/7069 chunks är det definitiva talet; ISO 31000/COSO-begränsningen deklareras explicit).
 - **Beslutat av**: Vincent Jansson
+
+---
+
+## D-039 — H7 delvis adresserad: ytlig textstatistik-kontroll
+
+- **Datum**: 2026-07-02
+- **Kategori**: Validering / H7-confounder
+- **Fråga**: Förklaras rho(instability, AnomalyScore)=+0.260 (D-035) av ytlig textstatistik (ordlängd, meningsantal, andel sällsynta ord) snarare än begreppsmässig novelty? (Hypotes H7, research_open_problems_v1_4, novelty_concepts_v4 §11)
+- **Metod**: Ren deskriptiv analys på befintlig D-035-data (resample_run_20260627T182541Z_complete.json, 700 scenarier, fyra τ-punkter). Inga nya API-anrop. Inga ändringar i instability-formeln. Textstatistik: word_count, avg_word_length, sentence_count, rare_word_fraction (wordfreq(en) < 1e-5). Spearman ρ mot INSTABILITY och mot ANOMALYSCORE separat, med 95%-CI. Skript: analysis/h7_surface_stats.py.
+- **Resultat (N=700)**:
+
+  | Textstatistik | rho(stat,instab) | 95%-CI | rho(stat,anom) | 95%-CI |
+  |---|---|---|---|---|
+  | word_count | +0.133 | [+0.059, +0.205] | +0.024 | [-0.051, +0.097] |
+  | avg_word_length | -0.089 | [-0.162, -0.015] | -0.119 | [-0.192, -0.045] |
+  | sentence_count | -0.106 | [-0.179, -0.032] | -0.076 | [-0.149, -0.002] |
+  | rare_word_fraction | -0.080 | [-0.153, -0.006] | +0.061 | [-0.013, +0.134] |
+
+  max|rho(stat, instability)| = 0.133 (svag, tröskel 0.35). max|rho(stat, AnomalyScore)| = 0.119 (svag).
+
+- **Tolkning (pre-registrerad mönstermatchning)**:
+  MÖNSTER: Alla |ρ| < 0.15 mot BÅDA målvariabler.
+  Ytlig textstatistik förklarar inte H-I:s rho(instability, AnomalyScore)=+0.260 på ett enkelt sätt. Noterbart: word_count har en liten positiv association med instability (+0.133) — längre scenarier är marginellt svårare att återskapa exakt, vilket är begripligt men inte dominerar signalen. De fyra textstatistikvariablerna kan sammantaget inte förklara den observerade positiva korrelationen som ett rent formatartefakt.
+- **Status H7**: Kvarstår formellt öppen (fullständig stängning kräver cross-embedding-replikation eller mänsklig bedömning av begreppsmässig nyhet), men DENNA specifika och enkla confounder-förklaring är kraftigt försvagad. Rapporten kan rapportera H7 som "partial address: ytlig textstatistik utesluten som primär förklaring."
+- **Påverkar**: research_open_problems_v1_4.md (H7 uppdateras med delresultatet), novelty_concepts_v4 §11 (H-I:s brasklapp kompletteras), PoC-rapport diskussionskapitel (H-I:s begränsningsavsnitt).
+- **Beslutat av**: Vincent Jansson
