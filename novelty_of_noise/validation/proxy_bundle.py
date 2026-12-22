@@ -48,7 +48,7 @@ class ProxyBundle:
 
     # --- Top-K corpus-novelty fraction (N(j) ranking) ---
     k_evaluated: int               # min(k, len(ranked scenarios))
-    novel_count_at_k: int          # count of top-K(N) with AnomalyScore >= theta_absens
+    novel_count_at_k: int          # count of top-K(N) with max CosSim to corpus < theta_absens (D-040)
     novel_fraction_at_k: float
 
     # --- Rank concordance: N(j) vs AnomalyScore (D-010) ---
@@ -137,7 +137,8 @@ def evaluate(
     # --- Top-K corpus-novelty fraction ---
     k_eff = min(k, len(ranked))
     top_k = ranked[:k_eff]
-    novel_count = sum(1 for s in top_k if s.anomaly_score >= theta_absens)
+    # D-040: theta_absens is a CosSim threshold; AnomalyScore = 1 - max CosSim.
+    novel_count = sum(1 for s in top_k if (1.0 - s.anomaly_score) < theta_absens)
     novel_fraction = novel_count / k_eff if k_eff > 0 else float("nan")
 
     # --- Rank concordance: Spearman(N(j) rank, AnomalyScore rank) ---

@@ -3,7 +3,7 @@
 Proof-of-concept for corpus-novel scenario discovery using multi-agent LLM ensembles.
 
 **Author:** Vincent Jansson · Lund University  
-**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-039)
+**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-040)
 
 ---
 
@@ -67,7 +67,7 @@ novelty_of_noise/
     proxy_bundle.py         # Spearman ρ + 95% CI
   viz/
     dashboard.py            # Plotly dashboard
-  beslutslogg.md            # Decision log D-001–D-039 (authoritative)
+  beslutslogg.md            # Decision log D-001–D-040 (authoritative)
   KONCEPT.md                # Concept pitch (Swedish)
   corpus_manifest_D018.md   # Corpus inventory and CosSim values
   novelty_concepts_v4.md    # Mathematical framework reference
@@ -85,6 +85,7 @@ novelty_of_noise/
 
 | Finding | Result |
 |---|---|
+| Corpus absence of top-10 scenarios | Not shown — 0/10 below the calibrated absence threshold (max CosSim < 0.30), 3/10 below the coverage threshold (< 0.55). Corrects the earlier 9/10 figure (D-040) |
 | N(j) as ranking signal | Retired — ρ(N(j), AnomalyScore) ≈ 0.18, three independent measurements (D-031/D-032) |
 | H-I (resample instability) | Modest positive signal: pooled ρ = +0.260, 95% CI [+0.190, +0.328], N=700 (D-035). Increases with τ and is significant for τ ≥ 0.5; borderline at τ = 0.2 (CI touches zero). GPT-4o only |
 | H7 (surface-text confounder for H-I) | Partly addressed — word count, word length, sentence count and rare words all have \|ρ\| < 0.15 against both measures (D-039). Formally still open |

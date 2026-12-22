@@ -1337,6 +1337,8 @@ Dessa är:
 **Tolkning:** Utfallet hamnar mellan de två pre-registrerade tolkningsgrenarna (>80% vid alla fyra = robust; <50% vid δ=0,55 = artefakt). Mönstret är gradvis sjunkande med lösare trösklar — inte ett plötsligt kollapsande som vore ett tydligt artefakt-tecken. Tre av fyra trösklar (δ≥0,60) ger >80% singletons. Vid δ=0,55 sjunker andelen till 73,2% men singletons är fortfarande klar majoritet (>70%) och maximalt kluster = 19.
 
 **Uppdaterad formulering (ersätter "ej testat" på alla ställen):** Singleton-dominansen avtar monotont och ungefär linjärt med δ (93,8% → 90,0% → 84,8% → 73,2% över δ∈[0,70, 0,55], steg om 0,05). Resultatet stödjer slutsatsen att korpusens geometriska kant är påtagligt fragmenterad snarare än kluster-rik vid samtliga testade trösklar — men styrkan av påståendet avtar gradvis, inte vid en distinkt brytpunkt. "80%-gränsen" (δ≥0,60) är en pre-registrerad tolkningsregel, inte en egenskap i datan själv.
+
+> **Klargörande (2026-07-02, infört 2026-12-22):** Kolumnerna "δ (CosSim-likhet)" och "distance_threshold" i tabellen ovan är samma storhet uttryckt i två enheter (distance = 1 − likhet; 0,70 ↔ 0,30). Detta är en avsiktlig enhetskonvertering för sklearns AgglomerativeClustering, inte två oberoende parametrar och inte ett fel. Noteringen läggs till eftersom en extern granskning (2026-07-02) visade att tabellen kan felläsas som ett enhetsfel.
 -----
 ## D-037 — RAG-kohort & lucka-i-täckning: resultat (väg 2, definition 3)
 
@@ -1440,4 +1442,30 @@ Väg 2 (RAG-kohort, definition 3 lucka-i-täckning) fungerar som PoC-demonstrati
   Ytlig textstatistik förklarar inte H-I:s rho(instability, AnomalyScore)=+0.260 på ett enkelt sätt. Noterbart: word_count har en liten positiv association med instability (+0.133) — längre scenarier är marginellt svårare att återskapa exakt, vilket är begripligt men inte dominerar signalen. De fyra textstatistikvariablerna kan sammantaget inte förklara den observerade positiva korrelationen som ett rent formatartefakt.
 - **Status H7**: Kvarstår formellt öppen (fullständig stängning kräver cross-embedding-replikation eller mänsklig bedömning av begreppsmässig nyhet), men DENNA specifika och enkla confounder-förklaring är kraftigt försvagad. Rapporten kan rapportera H7 som "partial address: ytlig textstatistik utesluten som primär förklaring."
 - **Påverkar**: research_open_problems_v1_4.md (H7 uppdateras med delresultatet), novelty_concepts_v4 §11 (H-I:s brasklapp kompletteras), PoC-rapport diskussionskapitel (H-I:s begränsningsavsnitt).
+- **Beslutat av**: Vincent Jansson
+
+---
+
+## D-040 — Rättelse: θ_absens jämfördes med AnomalyScore på fel skala
+
+- **Datum**: 2026-12-22
+- **Kategori**: Mätfel / rättelse av rapporterat resultat
+- **STATUS: GODKÄNT av Vincent 2026-12-22.**
+- **Fråga**: Stöder data påståendet att 9 av 10 topprankade scenarier ligger i korpusens glesa område (`novel_fraction_at_k` = 0,9, D-031), och att SVB-target gör det (relativ corpus-novelty > 0,98)?
+- **Felet**: θ_absens = 0,30 är kalibrerad som cosine-likhet: frånvarande om max CosSim < 0,30 (D-017, glossar_v5). `validation/proxy_bundle.py` jämför den i stället med AnomalyScore = 1 − max CosSim (`anomaly_score >= theta_absens`). Villkoret blir då max CosSim ≤ 0,70. På AnomalyScore-skalan motsvaras θ_absens av 0,70, inte 0,30. Samma typ av riktningsfel rättades i RAG-spåret (D-036-P2).
+- **Omräkning**: Ingen ny körning och inga API-anrop. AnomalyScore per scenario är avläst ur de sparade dashboard-filerna. Avläsningen återger de ursprungliga 9/10 (D-031) och 10/10 (D-029).
+
+  | Villkor, topp 10 på N(j) | D-031 (ren) | D-029 (reparsad) |
+  |---|---|---|
+  | max CosSim ≤ 0,70 (som i koden) | 9/10 | 10/10 |
+  | max CosSim < 0,55 (under θ_match) | 3/10 | 2/10 |
+  | max CosSim < 0,30 (θ_absens enligt D-017) | **0/10** | **0/10** |
+
+  Alla rankade scenarier i D-031 (N = 29): 28 / 5 / 0. AnomalyScore i topp 10 ligger mellan 0,293 och 0,484.
+- **SVB-target**: Relativ corpus-novelty jämför target med körningens bästa scenario, inte med korpusens täthet. Värdet 0,9892 innebär att cirka 76 av 7 069 chunks ligger minst lika nära target som det bästa scenariot. Närmaste chunk (Allianz) har CosSim 0,6387, över θ_match. Måttet stöder inte att target ligger glest. D-024 konstaterade redan att SVB-mekanismens makrokontext finns i korpusen.
+- **Beslut**: (1) 9/10 och 10/10 dras tillbaka som belägg för gleshet men står kvar i D-029 och D-031. (2) Rapporten redovisar alla tre villkoren. (3) Påståendet att SVB-target ligger i korpusens glesa område stryks. (4) Koden rättas.
+- **Förkastade alternativ**: Behålla 0,30 på AnomalyScore-skalan som egen gräns: den är inte kalibrerad för det och ligger på dedupliceringströskeln. Välja en ny gräns efter utfallet: strider mot förregistreringen.
+- **Brasklapp**: Rättelsen görs efter att utfallet setts. Den inför ingen ny tröskel, och den försvagar projektets påstående. Trösklarna är kalibrerade på textpar, medan AnomalyScore tar maximum över 7 069 chunks. 0/10 betyder därför inte att scenarierna är täckta av korpusen, bara att frånvaro inte är visad.
+- **Påverkas inte**: ρ för N(j) och H-I, diversitet D, RAG-kohortens 90 %, baseline-jämförelserna. Inget av dem använder tröskeln på AnomalyScore.
+- **Påverkar**: `validation/proxy_bundle.py`, `validation/backtester.py` (kommentar), `viz/dashboard.py` (tröskellinjen), rapportens abstract, §3.2 och §4.4.
 - **Beslutat av**: Vincent Jansson

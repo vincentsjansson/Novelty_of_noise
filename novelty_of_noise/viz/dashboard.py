@@ -159,8 +159,9 @@ def _panel_n_vs_anom_scatter(scored: list[ScoredScenario]) -> str:
     # Threshold lines
     from config import THETA_ABSENS, THETA_MATCH
     fig.add_vline(
-        x=THETA_ABSENS, line_dash="dash", line_color="orange",
-        annotation_text=f"θ_absens={THETA_ABSENS}", annotation_position="top right",
+        x=1 - THETA_ABSENS,  # D-040: CosSim threshold on the AnomalyScore axis
+        line_dash="dash", line_color="orange",
+        annotation_text=f"θ_absens={THETA_ABSENS} (max CosSim)", annotation_position="top right",
     )
 
     fig.update_layout(

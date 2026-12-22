@@ -3,7 +3,8 @@
 #
 # Påståendet som testas (D-024 Alt E reformulering):
 #   Ensemblen genererar SVB-liknande scenarios som är relativt sällsynta i corpus-chunk-
-#   fördelningen — de rankas högt i N(j)-listan och har AnomalyScore >= theta_absens.
+#   fördelningen — de rankas högt i N(j)-listan och har max CosSim < theta_absens
+#   mot korpusen, dvs. AnomalyScore > 1 - theta_absens (D-040).
 #
 # Mäter INTE om SVB-scenariot är frånvarande i korpusen (det är det inte, D-024).
 # Mäter om ensemblen RANKAR det högt relativt till tre baselines (D-003, D-013).
@@ -301,7 +302,7 @@ def format_backtest_summary(result: BacktestResult) -> str:
         f"  Corpus-novela i top-{result.proxy_bundle.k}: "
         f"{result.proxy_bundle.novel_count_at_k}/{result.proxy_bundle.k_evaluated} "
         f"({result.proxy_bundle.novel_fraction_at_k*100:.0f}%) "
-        f"(AnomalyScore >= theta_absens={result.proxy_bundle.theta_absens_used})",
+        f"(max CosSim < theta_absens={result.proxy_bundle.theta_absens_used})",
         "",
         f"  Spearman rho N(j) vs AnomalyScore: {result.proxy_bundle.n_vs_anom_spearman_rho:.4f} "
         f"(p={result.proxy_bundle.n_vs_anom_spearman_p:.3f})",
