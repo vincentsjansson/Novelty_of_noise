@@ -1,8 +1,8 @@
 # Embracing the Novelty of Noise — Konceptpitch
 
-**Vad är det här?** Ett verktyg för att hitta vad ditt organisations dokumentbibliotek
-*inte* täcker — formulerat som risk-scenarier som är geometriskt glesa i förhållande till
-er befintliga corpus.
+**Vad är det här?** Ett verktyg som letar kandidater till det din organisations
+dokumentbibliotek *inte* täcker, formulerade som riskscenarier långt från er befintliga corpus
+i embedding-rummet. Om en kandidat verkligen saknas måste en människa bedöma.
 
 ---
 
@@ -21,7 +21,7 @@ konfabulerar: det *tror* sig se luckor som faktiskt täcks på annat håll i kor
 1. Läs in din corpus (PDF-filer)
 2. Kör ett LLM-ensemble med temperaturspridning → generera hundratals scenarios
 3. Mät varje scenarios avstånd till närmaste corpus-chunk (AnomalyScore)
-4. Ranka efter gleshet — toppen är vad din corpus inte täcker
+4. Ranka efter gleshet — toppen är det som ligger längst från din corpus
 5. Producera ett HTML-dashboard med fullständig transparens
 ```
 
@@ -75,7 +75,8 @@ Dashboardet visar per scenario:
 
 Det dashboardet *inte* påstår:
 - Att dessa scenarios är viktiga risker
-- Att de saknas i verkligheten (bara att de saknas i *din* corpus)
+- Att de saknas i din corpus. Måttet visar avstånd; ingen av de 10 topprankade låg under
+  den kalibrerade frånvarogränsen (D-040)
 - Att rangordningen är absolut (den beror på vald corpus och prompt)
 
 ---
@@ -88,6 +89,8 @@ Det dashboardet *inte* påstår:
    högt, inte om den kan generera dem blindt. Confoundern är dokumenterad (D-006).
 3. **N(j) som rankningssignal förkastades** — den ensemble-interna frekvenssignalen
    korrelerade inte med corpus-novelty (ρ ≈ 0.18). AnomalyScore är oberoende av N(j).
+4. **Frånvaro är inte visad** — ett högt AnomalyScore betyder längre avstånd, inte att ämnet
+   saknas i korpusen (D-040).
 
 ---
 

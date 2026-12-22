@@ -3,7 +3,7 @@
 Proof-of-concept for corpus-novel scenario discovery using multi-agent LLM ensembles.
 
 **Author:** Vincent Jansson · Lund University  
-**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-040)
+**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-040) and [`Embracing_the_Novelty_of_Noise_PoC_Report.md`](Embracing_the_Novelty_of_Noise_PoC_Report.md) for the report
 
 ---
 
