@@ -90,7 +90,7 @@ novelty_of_noise/
 | H-I (resample instability) | Modest positive signal: pooled ρ = +0.260, 95% CI [+0.190, +0.328], N=700 (D-035). Increases with τ and is significant for τ ≥ 0.5; borderline at τ = 0.2 (CI touches zero). GPT-4o only |
 | H7 (surface-text confounder for H-I) | Partly addressed — word count, word length, sentence count and rare words all have \|ρ\| < 0.15 against both measures (D-039). Formally still open |
 | H-S (perplexity) | Inconclusive — instrument cannot distinguish novel from coherent nonsense (D-033) |
-| RAG cohort confabulation rate | 90% (18/20 agents generated gaps already covered in corpus) — Nivå 1 is necessary (D-037) |
+| RAG cohort, share of gaps rejected | 90% (18/20 classified as already covered) by a cosine threshold (D-037). Not a measured rate of false gaps: the follow-up project found that this kind of measure cannot separate covered from new topics (report, Section 3.5) |
 | Surviving coverage gaps | 2/20 pass Nivå 0+1+2 automatic screening; not human-verified (Nivå 3 not run) |
 
 ---

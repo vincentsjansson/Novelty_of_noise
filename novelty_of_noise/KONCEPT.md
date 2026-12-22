@@ -48,7 +48,7 @@ Valideringsresultat mot BCM-corpus (10 dokument, 7 069 chunks):
 |---|---|
 | AnomalyScore | Fungerar som oberoende novelty-måttstock — försvarbar operationalisering |
 | H-I (resample-instabilitet) | Robust men svagt positivt samband med AnomalyScore — korpusfritt komplement |
-| RAG coverage-gaps | 90% av "luckor" täcks redan i korpusen — Nivå 1-filtrering är nödvändig |
+| RAG coverage-gaps | 18 av 20 "luckor" klassades som redan täckta av ett likhetsmått. Andelen är osäker: måttet är inte kontrollerat mot mänsklig bedömning |
 
 ---
 
