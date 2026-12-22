@@ -3,7 +3,7 @@
 Proof-of-concept for corpus-novel scenario discovery using multi-agent LLM ensembles.
 
 **Author:** Vincent Jansson · Lund University  
-**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-038)
+**Status:** PoC complete — see `novelty_of_noise/beslutslogg.md` for full decision log (D-001–D-039)
 
 ---
 
@@ -14,7 +14,7 @@ The system generates business continuity and enterprise risk management (BCM/ERM
 Three novelty definitions were explored:
 
 1. **AnomalyScore** — `1 − max CosSim(scenario_embedding, corpus)` — the primary signal
-2. **H-I (resample instability)** — cross-draw embedding variance across repeated generations at different temperatures — validated as a weak but robust corpus-free signal (D-033–D-035)
+2. **H-I (resample instability)** — cross-draw embedding variance across repeated generations at different temperatures — a weak but replicated corpus-free signal, established for τ ≥ 0.5 (D-033–D-035)
 3. **Coverage gap / RAG cohort** — corpus-reading agents identify what the corpus never addresses (D-036–D-037)
 
 ---
@@ -26,17 +26,18 @@ Embedding model: `all-MiniLM-L6-v2` (384-dim, L2-normalised).
 
 | Source | Chunks |
 |---|---|
-| WEF Global Risks Report 2020/2021/2022 | 2 466 |
+| WEF Global Risks Report 2020/2021/2022 (3 documents) | 2 466 |
 | OECD Business and Finance Outlook 2021 | 1 557 |
 | NIST SP 800-34r1 (Contingency Planning) | 1 113 |
 | NIST SP 800-30r1 (Risk Assessment) | 906 |
-| WEF Global Risks Report 2022 | 909 |
 | COSO ERM Framework ⚠️ | 469 |
 | Sendai Framework for DRR | 337 |
+| Allianz Risk Barometer 2022 | 188 |
 | ISO 31000:2018 ⚠️ | 33 |
+| **Total** | **7 069** |
 
-⚠️ = provisorisk fil (legitim fulltext aldrig tillgänglig). Declared limitation — see D-038.  
-ISO 22301 excluded (scanned PDF, no extractable text).
+⚠️ = provisional file (official full text never obtained). Declared limitation — see D-038.  
+ISO 22301 (scanned PDF, no extractable text) and Aon GRMS 2021 (OCR artefacts) are excluded.
 
 ---
 
@@ -59,13 +60,15 @@ novelty_of_noise/
     instability_tool.py     # H-I resample instability (D-030)
     diversity.py            # Pairwise distance, UMAP, L2-normalise
     hi_robustness_analysis.py # H-I robustness across τ-points (D-034/D-035)
+    h7_surface_stats.py     # H7 surface-text confounder check (D-039)
     absens_verification.py  # SVB backtesting
     ...                     # Verification scripts (D-026–D-031 revision trail)
   validation/
     proxy_bundle.py         # Spearman ρ + 95% CI
   viz/
     dashboard.py            # Plotly dashboard
-  beslutslogg.md            # Decision log D-001–D-038 (authoritative)
+  beslutslogg.md            # Decision log D-001–D-039 (authoritative)
+  KONCEPT.md                # Concept pitch (Swedish)
   corpus_manifest_D018.md   # Corpus inventory and CosSim values
   novelty_concepts_v4.md    # Mathematical framework reference
   glossar_v5.md             # Terminology (authoritative)
@@ -83,7 +86,8 @@ novelty_of_noise/
 | Finding | Result |
 |---|---|
 | N(j) as ranking signal | Retired — ρ(N(j), AnomalyScore) ≈ 0.18, three independent measurements (D-031/D-032) |
-| H-I (resample instability) | Robust positive signal across 4 τ-points, R=35 (D-035) — modest but consistent |
+| H-I (resample instability) | Modest positive signal: pooled ρ = +0.260, 95% CI [+0.190, +0.328], N=700 (D-035). Increases with τ and is significant for τ ≥ 0.5; borderline at τ = 0.2 (CI touches zero). GPT-4o only |
+| H7 (surface-text confounder for H-I) | Partly addressed — word count, word length, sentence count and rare words all have \|ρ\| < 0.15 against both measures (D-039). Formally still open |
 | H-S (perplexity) | Inconclusive — instrument cannot distinguish novel from coherent nonsense (D-033) |
 | RAG cohort confabulation rate | 90% (18/20 agents generated gaps already covered in corpus) — Nivå 1 is necessary (D-037) |
 | Surviving coverage gaps | 2/20 pass Nivå 0+1+2 automatic screening; not human-verified (Nivå 3 not run) |
@@ -93,6 +97,7 @@ novelty_of_noise/
 ## Setup
 
 ```bash
+cd novelty_of_noise         # the project folder inside the repo
 python -m venv venv
 venv\Scripts\activate       # Windows
 pip install -r requirements.txt
